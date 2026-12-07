@@ -1,0 +1,20 @@
+[package]
+name = "gram-web"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gram = { path = "../..", default-features = false }
+getrandom = { version = "0.2", features = ["js"] }
+rustc-hash = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+wasm-bindgen = "=0.2.100"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }

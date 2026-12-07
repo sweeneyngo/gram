@@ -104,6 +104,15 @@ impl Lexicon {
         Ok(Lexicon::from_entries(entries, filter))
     }
 
+    /// Parses `word<TAB>zipf` lines; lines that don't parse are skipped.
+    pub fn parse_tsv(text: &str, filter: &Filter) -> Lexicon {
+        let entries = text.lines().filter_map(|l| {
+            let (w, z) = l.split_once('\t')?;
+            Some((Code::encode(w)?, z.trim().parse().ok()?))
+        });
+        Lexicon::from_entries(entries, filter)
+    }
+
     pub fn from_entries(
         entries: impl IntoIterator<Item = (Code, Zipf)>,
         filter: &Filter,

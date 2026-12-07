@@ -24,6 +24,25 @@ gram study frequency|rules|anatomy|difficulty
 
 Global flags: `--rules sub|sub,swap|edit|all` (`edit` = substitute + insert/delete), `--min-zipf` (drop rarer words), `--lens 3-8`, `--dict`/`--freq` (bring your own lists), `--seed`, `--json`.
 
+## In the browser
+
+**[ifuxyl.dev/gram](https://ifuxyl.dev/gram/)** runs the same Rust engine, compiled to WebAssembly, in a web worker:
+
+- **play**: a puzzle at a chosen difficulty and length (or the daily one, the same for everyone on a date), with undo, hints and a reveal. Letters already matching the target are marked.
+- **explore**: any two words, with toggles for each move type and a slider that drops words rarer than a Zipf threshold. It shows steps, letters to change, detour and the number of shortest ladders, and draws every shortest ladder at once, with the most familiar one in bold and rare words ringed. Below, the percolation curve for the chosen rules, computed exactly over every pair of common words rather than sampled.
+- **findings**: the study results above as charts, each with a table view.
+
+The site loads only 3–6 letter words (28,743), so it is about 330 KB of WebAssembly plus a 330 KB word list. To run it locally:
+
+```sh
+scripts/fetch-data.sh                   # once, at the repo root
+cd web && pnpm install
+pnpm data && pnpm wasm                  # word list and engine, both generated, not committed
+pnpm dev                                # or: pnpm lint && pnpm test && pnpm build
+```
+
+`web/wasm` is the browser-facing crate. It calls the library directly (the CLI's `clap` and study code sit behind the default `cli` feature), and its JSON replies are parsed by schemas in `web/src/engine/schema.ts`. A contract test runs the real engine in Node and checks every kind of reply against those schemas. `.github/workflows/deploy-build.yml` fetches the data, builds the engine and the site, runs lint and tests, and deploys to GitHub Pages on every push to `main`.
+
 ## How it works
 
 - **Words** are packed 5 bits per letter into a `u128`, so substitutions, insertions, deletions and swaps are bit operations.

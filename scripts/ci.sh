@@ -9,7 +9,7 @@ if [ -n "$tracked" ]; then
   exit 1
 fi
 
-cargo fmt --check
-cargo clippy --release --all-targets -- -D warnings
-cargo test --release -- --include-ignored
+cargo fmt --all --check
+cargo clippy --release --workspace --all-targets -- -D warnings
+cargo test --release --workspace -- --include-ignored
 python3 -I scripts/mutants.py

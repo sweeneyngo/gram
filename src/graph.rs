@@ -16,7 +16,8 @@ pub struct Graph {
     component_sizes: Vec<u32>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "cli", derive(clap::ValueEnum))]
 pub enum Builder {
     /// For each word, generate every one-move string and look it up in a hash map.
     Generate,

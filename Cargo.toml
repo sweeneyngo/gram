@@ -6,7 +6,7 @@ rust-version = "1.88"
 
 [dependencies]
 anyhow = "1"
-clap = { version = "4", features = ["derive"] }
+clap = { version = "4", features = ["derive"], optional = true }
 rayon = "1"
 rand = "0.8"
 rand_chacha = "0.3"
@@ -14,8 +14,20 @@ rustc-hash = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
+[features]
+default = ["cli"]
+cli = ["dep:clap"]
+
+[[bin]]
+name = "gram"
+path = "src/main.rs"
+required-features = ["cli"]
+
 [dev-dependencies]
 proptest = "1"
+
+[workspace]
+members = [".", "web/wasm"]
 
 [profile.release]
 debug = 1

@@ -142,7 +142,8 @@ pub fn restricted_distance(g: &Graph, pair: Pair, allowed: impl Fn(WordId) -> bo
     None
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "cli", derive(clap::ValueEnum))]
 pub enum Tier {
     Easy,
     Medium,

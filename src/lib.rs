@@ -1,3 +1,4 @@
+#[cfg(feature = "cli")]
 pub mod analysis;
 pub mod game;
 pub mod graph;
