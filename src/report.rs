@@ -99,7 +99,7 @@ pub fn spearman(x: &[f64], y: &[f64]) -> f64 {
     pearson(&ranks(x), &ranks(y))
 }
 
-/// Ordinary least squares with an intercept, solved by Gaussian elimination on the normal equations.
+/// Ordinary least squares with an intercept: normal equations plus a 1e-9 ridge, Gauss–Jordan with partial pivoting.
 pub fn ols(rows: &[Vec<f64>], y: &[f64]) -> Vec<f64> {
     let k = rows[0].len() + 1;
     let mut a = vec![vec![0.0; k + 1]; k];

@@ -17,7 +17,7 @@ pub struct Graph {
 pub enum Builder {
     /// For each word, generate every one-move string and look it up in a hash map.
     Generate,
-    /// Group words by wildcard pattern (`c*ld`); every pair in a bucket is an edge.
+    /// Substitution edges from wildcard buckets (`c*ld`); insert/delete and swap edges by direct lookup.
     Buckets,
     /// Compare every pair of words with the move predicate. Quadratic; for checking only.
     Pairwise,

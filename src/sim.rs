@@ -6,9 +6,9 @@ use rustc_hash::FxHashSet;
 use serde::Serialize;
 
 /// A model player. It knows a word with probability `sigmoid((zipf - vocab_mid) / VOCAB_SLOPE)`,
-/// moves to the known unvisited neighbour that looks closest to the target by letters-still-wrong
-/// (optionally looking one move further), adds `noise` to that score, backtracks at dead ends,
-/// and gives up after `patience` moves.
+/// steps to the known unvisited neighbour with the lowest edit bound to the target (optionally the best
+/// one move further), plus `noise` × uniform minus a small bonus for common words; it backtracks at
+/// dead ends, wins once the target is adjacent, and gives up after `patience` moves.
 #[derive(Clone, Copy, Debug, Serialize)]
 pub struct Persona {
     pub name: &'static str,

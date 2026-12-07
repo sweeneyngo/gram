@@ -1,0 +1,138 @@
+# wordladder
+
+A terminal workbench for the **word ladder** game: turn one word into another by changing one letter at a time, where every step must be a real word (cold → cord → card → ward → warm).
+
+It solves ladders, measures how far apart two words *really* are against how many letters differ, generates puzzles at a difficulty tier, simulates players, benchmarks search algorithms, and runs experiments on what makes the game easy or hard. It is written in Rust, has no UI, and does everything through one CLI.
+
+## Quick start
+
+```sh
+scripts/fetch-data.sh                 # ENABLE word list + wordfreq frequencies into data/ (not committed)
+cargo build --release
+alias wl=./target/release/wordladder
+
+wl solve cold warm                    # shortest ladder, letters-to-change bound, puzzle features
+wl solve ape man --rules edit         # allow inserting/deleting a letter too
+wl neighbors cat --min-zipf 3         # one-move words, most common first
+wl gen --tier hard --len 5 --count 5  # puzzles at a simulated difficulty tier
+wl rate cold warm                     # how the simulated players do on a puzzle
+wl play --tier medium                 # play in the terminal (`?` hint, `<` undo, `q` quit)
+wl stats --lens 3-8                   # graph structure per word length
+wl bench                              # builders and search algorithms, timed
+wl study frequency|rules|anatomy|difficulty
+```
+
+Global flags: `--rules sub|sub,swap|edit|all` (`edit` = substitute + insert/delete), `--min-zipf` (drop rarer words), `--lens 3-8`, `--dict`/`--freq` (bring your own lists), `--seed`, `--json`.
+
+## How it works
+
+- **Words** are packed 5 bits per letter into a `u128`, so substitutions, insertions, deletions and swaps are bit operations.
+- **The graph** has one node per dictionary word and an edge for each legal move, stored in compressed sparse rows. It is built by generating every one-move variant of each word and looking it up in a hash map, in parallel: 0.11 s for all 172,820 ENABLE words under classic rules. Connected components are labelled once, so "no ladder exists" is O(1).
+- **Search.** BFS, bidirectional BFS (the default), A* with the edit-distance bound, A* with landmark (ALT) bounds, and an *oracle* A* whose heuristic is the true distance, which gives the floor any heuristic could reach. Dijkstra finds the most familiar ladder.
+- **Puzzle features.** Steps, letters that differ, detour (steps − letters), number of distinct shortest ladders, branching, the rarest word on the most familiar shortest ladder, and the length of the shortest ladder that uses only familiar words.
+- **Simulated players.** Novice, casual and expert personas with frequency-dependent vocabularies, greedy letter-matching with noise, backtracking and limited patience. A *lexicon* player who knows every word is the control. Difficulty tiers are bands of simulated solve rate.
+
+[docs/HEURISTICS.md](docs/HEURISTICS.md) gives every heuristic, its justification, and the evidence for it.
+
+## What the game teaches
+
+All numbers use classic rules (substitution only) on ENABLE unless stated. "Common" means wordfreq Zipf ≥ 4 (roughly 10 per million words).
+
+### Letters to change is a floor, and the dictionary decides the rest
+
+| Length | Mean steps | No detour | Detour 1 | Detour 2 | Detour ≥ 3 | Every shortest ladder needs a word with Zipf < 3 |
+|---|---|---|---|---|---|---|
+| 3 | 3.32 | 57.3% | 27.4% | 11.8% | 3.5% | 23.4% |
+| 4 | 4.92 | 32.1% | 33.6% | 19.0% | 15.4% | 57.4% |
+| 5 | 8.19 | 7.5% | 13.1% | 13.1% | 66.4% | 94.4% |
+| 6 | 11.14 | 4.1% | 4.8% | 11.0% | 80.0% | 99.3% |
+
+(`wl study anatomy`: connected pairs of common words, ≈400 per length.) Detour is how many more steps the shortest ladder takes than there are differing letters. For 3-letter words the letter count is usually the answer. For 5 letters and up it almost never is, and the shortest ladder nearly always passes through an obscure word.
+
+### Short words form one big graph, long words fall apart
+
+| Length | Words | Mean degree | Isolated | Largest component | Mean steps | Longest shortest ladder |
+|---|---|---|---|---|---|---|
+| 3 | 972 | 16.1 | 0.5% | 99.5% | 3.54 | 9 (oxy → chi) |
+| 4 | 3,903 | 10.8 | 1.7% | 97.5% | 5.24 | 17 (whoa → unau) |
+| 5 | 8,636 | 5.8 | 8.6% | 85.6% | 8.01 | 30 (nylon → iller) |
+| 6 | 15,232 | 3.3 | 21.3% | 55.2% | 11.18 | 39 (goyish → painch) |
+| 7 | 23,109 | 2.1 | 33.7% | 33.1% | 17.55 | 52 (cabaret → anlagen) |
+| 8 | 28,420 | 1.0 | 47.3% | 3.0% | 10.60 | 31 (girthing → quirking) |
+
+(`wl stats --lens 3-8 --sources 10000`, exact all-pairs BFS within each length.) Mean degree falls by about half with each extra letter. Around 6–7 letters the graph passes a percolation threshold: the giant component dissolves, and the ladders that survive are long and winding. That is why the classic game uses 3–5 letter words.
+
+### Word frequency matters a lot, as percolation
+
+Restricting the dictionary to words at or above Zipf T, for 400 random pairs of common 5-letter words (`wl study frequency`):
+
+| T | Words kept | Pairs still connected | Extra steps vs full dictionary |
+|---|---|---|---|
+| 0 (all) | 8,636 | 80.5% | 0 |
+| 2 | 4,924 | 63.0% | +1.64 |
+| 3 | 2,686 | 42.2% | +4.57 |
+| 3.5 | 1,741 | 31.2% | +8.50 |
+| 4 | 1,034 | 1.2% | — |
+
+For 3-letter words the same restriction barely matters (89% still connected at T = 4). Obscure words are the bridges that hold longer-word graphs together. A "common words only" game is close to impossible at 5 letters and easy at 3. The "extra steps" column counts only pairs that are still connected, so it understates the effect.
+
+### Insertion and deletion change the game; swaps don't
+
+The same pairs of common words (Zipf ≥ 4, lengths 3–8) under each rule set (`wl study rules`):
+
+| Rules | Same-length pairs connected | Mean steps | Steps saved vs classic | Pairs 1–2 letters apart in length connected |
+|---|---|---|---|---|
+| sub | 53.7% | 6.19 | — | 0% |
+| sub,swap | 55.1% | 6.02 | 0.39 | 0% |
+| sub,indel | 67.2% | 5.85 | 1.38 | 61.9% |
+| sub,indel,swap | 67.3% | 5.82 | 1.40 | 62.2% |
+
+Insert/delete cuts isolated 6-letter words from 21% to 3% and opens up cross-length puzzles. Adjacent swaps rarely apply, because few word pairs are one transposition apart.
+
+### What makes a puzzle hard
+
+`wl study difficulty` draws puzzles (3–6 letters, common endpoints, 2–10 steps), simulates 48 games per persona, and fits linear models of mean solve rate. They were fitted on 722 dev puzzles and scored once on 699 held-out puzzles, against decision rules written down beforehand ([docs/holdout-ledger.md](docs/holdout-ledger.md)):
+
+| Model | Dev R² (5-fold CV) | Holdout R² |
+|---|---|---|
+| steps only | 0.743 | 0.720 |
+| + structure (detour, ln #optimal ladders, branching, word length) | 0.845 | 0.841 |
+| + frequency (rarest word on best ladder, familiar-only extra steps, endpoint Zipf) | 0.877 | 0.878 |
+
+- **Ladder length dominates**, but structure adds 0.122 R² on the holdout [95% CI 0.095, 0.153], **confirmed**.
+- **Word frequency adds a further 0.037 R²** [0.025, 0.049], **confirmed**: rare bridging words make puzzles harder for players with ordinary vocabularies.
+- **Simpson's paradox: more solutions make a puzzle easier, but only once length is fixed.** Pooled over all puzzles, the number of shortest ladders is uncorrelated with solve rate (ρ = +0.03), because longer ladders have more of both solutions and difficulty. Within each ladder length, ρ = +0.42, **confirmed**.
+- **Forced detours don't add difficulty for the persona panel** once length is fixed (within-length ρ ≈ 0); their pooled correlation (−0.81) is entirely ladder length. For the knows-every-word control player, detours do hurt a little (−0.18).
+- **Frequency acts mainly through vocabulary, but not only through it. Not confirmed.** For the control player, frequency features fell to |ρ| ≈ 0.1–0.16 within length, but the pre-registered bar was < 0.1. The likely channel is the personas' tie-break towards common words; testing that needs a fresh holdout.
+
+These are claims about the simulated players, not about people. The personas are deliberately simple and nothing here has been calibrated on human play.
+
+## Performance
+
+Measured on 16 cores with `wl bench --pairs 600`: 330–400 reachable pairs of words with Zipf ≥ 3, lengths 3–8, single-threaded queries.
+
+| Rules | Algorithm | Words expanded | µs / query | vs BFS |
+|---|---|---|---|---|
+| sub | BFS | 2,122 | 156 | 1× |
+| sub | **bidirectional BFS** | 128 | **19** | **8.4×** |
+| sub | A* (edit bound) | 290 | 50 | 3.1× |
+| sub | A* (ALT, 16 landmarks) | 220 | 59 | 2.6× |
+| sub | oracle (true distance) | 6.2 | — | — |
+| sub,indel | BFS | 9,878 | 928 | 1× |
+| sub,indel | **bidirectional BFS** | 96 | **22** | **42×** |
+| sub,indel | A* (edit bound) | 376 | 304 | 3.1× |
+| sub,indel | A* (ALT) | 78 | 143 | 6.5× |
+
+Bidirectional BFS wins because the heuristics are weak: the edit bound reaches only 0.73–0.80 of the true distance at the start, and ALT barely improves on it (0.75–0.81). The oracle's ~6 expansions show the remaining headroom; a precomputed per-length distance table would capture it. An allocation-free edit distance was tried and made no difference (50.0 → 48.8 µs), so it was reverted. Loading ENABLE and building the graph takes about 1.1 s, mostly parsing the frequency file. Times vary about 2× with machine load; the ratios are stable.
+
+## Verifying it
+
+`scripts/ci.sh` runs everything CI runs:
+
+- `tests/invariants.rs` checks every source × target pair, under all 7 rule combinations, on the complete dictionary of strings up to 3 letters over {a, b, c}, on 96 random small dictionaries per run (proptest), and on sampled 2–3-letter ENABLE words. For each pair, every algorithm must return a valid ladder of exactly the BFS distance, or none when there is none. The three graph builders must agree, the graph must be symmetric, and the edit and landmark bounds must be admissible (and the edit bound consistent). The oracle must expand exactly *d* words, and the edit bound must *equal* the ladder distance on the complete dictionary.
+- `scripts/mutants.py` plants 9 deliberate bugs (an inflated heuristic, a bidirectional join that duplicates the meeting word, a bad bit shift, a bucket builder that skips a position, shallow-first A*, …) and fails if any survives. All 9 are caught.
+- Clippy runs with every lint denied, the toolchain is pinned (`rust-toolchain.toml`), CI fails if any file under `data/` is committed, and it fails if the holdout ledger records the same read twice.
+
+## Data and licences
+
+`data/` is filled by `scripts/fetch-data.sh` and never committed: ENABLE (public domain, sha256-pinned) and wordfreq 3.1.1 Zipf frequencies (data CC BY-SA 4.0). Words longer than 25 letters (3 in ENABLE) are skipped.

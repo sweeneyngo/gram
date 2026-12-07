@@ -63,7 +63,7 @@ impl LenRange {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Shortest ladder between two words, with the letters-to-change lower bound and puzzle features.
+    /// Shortest ladder between two words, with the edit-distance lower bound and puzzle features.
     Solve {
         from: String,
         to: String,
@@ -90,6 +90,9 @@ enum Cmd {
         count: usize,
         /// Start and target must be at least this familiar.
         #[arg(long, default_value_t = 3.5)]
+        endpoint_zipf: Zipf,
+        /// Words at or above this Zipf count as familiar.
+        #[arg(long, default_value_t = 3.0)]
         familiar: Zipf,
         #[arg(long, default_value_t = 3)]
         min_steps: u32,
@@ -133,7 +136,7 @@ enum Cmd {
         pairs: usize,
         #[arg(long, default_value_t = 3.0)]
         familiar: Zipf,
-        /// Difficulty study: which puzzle seeds to use. `holdout` is read once and logged.
+        /// Difficulty study: which puzzle seeds to use. `holdout` refuses a seed range already logged for these rules.
         #[arg(long, value_enum, default_value = "dev")]
         split: Split,
         #[arg(long, default_value_t = 800)]
@@ -229,6 +232,7 @@ fn main() -> Result<()> {
             tier,
             len,
             count,
+            endpoint_zipf,
             familiar,
             min_steps,
             max_steps,
@@ -237,6 +241,7 @@ fn main() -> Result<()> {
             let spec = GenSpec {
                 len,
                 tier,
+                endpoint_zipf,
                 familiar,
                 min_steps,
                 max_steps,
@@ -296,6 +301,7 @@ fn main() -> Result<()> {
             let spec = GenSpec {
                 len: 0,
                 tier: None,
+                endpoint_zipf: 0.0,
                 familiar,
                 min_steps: 0,
                 max_steps: u32::MAX,
@@ -494,7 +500,8 @@ fn play(
             let spec = GenSpec {
                 len,
                 tier: Some(tier),
-                familiar: 3.5,
+                endpoint_zipf: 3.5,
+                familiar: 3.0,
                 min_steps: 3,
                 max_steps: 10,
                 trials: 32,

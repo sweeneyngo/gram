@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Downloads the word list and builds the frequency table. Outputs are gitignored.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p data

@@ -1,4 +1,4 @@
-"""Apply each deliberate bug, run the invariant tests, and exit non-zero if any mutant survives."""
+"""Apply each deliberate bug, run the invariant tests, and exit non-zero if any mutant survives or its pattern is missing."""
 import pathlib
 import subprocess
 import sys

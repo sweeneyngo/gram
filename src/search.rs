@@ -4,6 +4,9 @@ use crate::rules::INF;
 use rayon::prelude::*;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
+use std::sync::Arc;
+
+pub const DEFAULT_LANDMARKS: usize = 16;
 
 pub const UNREACHED: u16 = u16::MAX;
 
@@ -25,15 +28,15 @@ pub enum Algo {
     Bfs,
     /// Breadth-first from both ends, always growing the smaller frontier.
     Bidir,
-    /// A* with the edit-distance lower bound (letters that differ, ignoring the dictionary).
+    /// A* with the edit-distance lower bound (moves needed if every string were a word).
     Astar,
-    /// A* with landmark (ALT) triangle-inequality bounds, maxed with the edit bound.
+    /// A* with landmark (ALT) triangle-inequality bounds, maxed with the edit bound. Selects 16 landmarks on first use.
     Alt,
     /// A* with the true distance as heuristic: the expansion floor any heuristic could reach.
     Oracle,
 }
 
-/// Reusable search buffers. Each query bumps an epoch instead of clearing arrays.
+/// Reusable search buffers for queries on one graph.
 pub struct Searcher<'a> {
     g: &'a Graph,
     lex: &'a Lexicon,
@@ -42,7 +45,7 @@ pub struct Searcher<'a> {
     dist: [Vec<u32>; 2],
     parent: [Vec<u32>; 2],
     closed: Vec<u32>,
-    pub landmarks: Option<Landmarks>,
+    pub landmarks: Option<Arc<Landmarks>>,
     pub check_components: bool,
 }
 
@@ -63,7 +66,7 @@ impl<'a> Searcher<'a> {
     }
 
     pub fn with_landmarks(mut self, k: usize) -> Self {
-        self.landmarks = Some(Landmarks::select(self.g, k));
+        self.landmarks = Some(Arc::new(Landmarks::select(self.g, k)));
         self
     }
 
@@ -109,17 +112,16 @@ impl<'a> Searcher<'a> {
                 self.astar(a, b, |v| rules.edit_lower_bound(codes[v as usize], t))
             }
             Algo::Alt => {
+                let g = self.g;
                 let lm = self
                     .landmarks
-                    .take()
-                    .unwrap_or_else(|| Landmarks::select(self.g, 8));
+                    .get_or_insert_with(|| Arc::new(Landmarks::select(g, DEFAULT_LANDMARKS)))
+                    .clone();
                 let (rules, codes, t) = (self.g.rules, &self.lex.codes, self.lex.codes[b as usize]);
-                let out = self.astar(a, b, |v| {
+                self.astar(a, b, |v| {
                     lm.bound(v, b)
                         .max(rules.edit_lower_bound(codes[v as usize], t))
-                });
-                self.landmarks = Some(lm);
-                out
+                })
             }
             Algo::Oracle => {
                 let d = distances(self.g, b);
@@ -181,7 +183,6 @@ impl<'a> Searcher<'a> {
                         self.set(side, w, d + 1, v);
                         next.push(w);
                     }
-                    // The first meeting is optimal: a shallower meeting on the other side would have met one expansion earlier.
                     if self.known(1 - side, w).is_some() {
                         return Outcome {
                             path: Some(self.join(w)),
@@ -206,7 +207,7 @@ impl<'a> Searcher<'a> {
         path
     }
 
-    /// A* on unit edge costs with a bucket queue keyed by f; within a bucket, the deepest node pops first.
+    /// A* on unit edge costs with a bucket queue keyed by f; each bucket is LIFO.
     pub fn astar(&mut self, a: u32, b: u32, h: impl Fn(u32) -> u32) -> Outcome {
         self.reset();
         let h0 = h(a);
@@ -332,10 +333,11 @@ impl Landmarks {
         let Some(giant) = g.giant() else {
             return Landmarks { ids, dist };
         };
+        let members: Vec<u32> = (0..g.n() as u32)
+            .filter(|&v| g.component[v as usize] == giant)
+            .collect();
         let mut nearest = vec![u16::MAX; g.n()];
-        let mut pick = (0..g.n() as u32)
-            .find(|&v| g.component[v as usize] == giant)
-            .unwrap_or(0);
+        let mut pick = members[0];
         for _ in 0..k {
             let d = distances(g, pick);
             nearest
@@ -344,10 +346,10 @@ impl Landmarks {
                 .for_each(|(m, &x)| *m = (*m).min(x));
             ids.push(pick);
             dist.push(d);
-            pick = (0..g.n() as u32)
-                .filter(|&v| g.component[v as usize] == giant)
-                .max_by_key(|&v| (nearest[v as usize], std::cmp::Reverse(v)))
-                .unwrap_or(pick);
+            pick = *members
+                .iter()
+                .max_by_key(|&&v| (nearest[v as usize], std::cmp::Reverse(v)))
+                .unwrap_or(&pick);
         }
         Landmarks { ids, dist }
     }

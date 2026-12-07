@@ -10,7 +10,7 @@ use serde::Serialize;
 /// Stand-in for "rarest intermediate word" when a ladder has no intermediate words.
 pub const NO_INTERMEDIATE: Zipf = 8.0;
 
-/// Everything a puzzle's difficulty could plausibly depend on, computed from the graph alone.
+/// Puzzle features computed from the graph and word frequencies, without simulated players.
 #[derive(Clone, Debug, Serialize)]
 pub struct Features {
     pub start: String,
@@ -18,7 +18,7 @@ pub struct Features {
     pub len: usize,
     /// Fewest moves (shortest ladder length).
     pub steps: u32,
-    /// Letters that differ, ignoring the dictionary: the moves needed if every string were a word.
+    /// Moves needed if every string were a word (a lower bound when swaps are allowed).
     pub edit: u32,
     /// `steps - edit`: extra moves the dictionary forces.
     pub detour: u32,
@@ -28,7 +28,7 @@ pub struct Features {
     pub optimal_words: u32,
     /// Best achievable rarest-word Zipf over the shortest ladders (higher = an optimal ladder of common words exists).
     pub bottleneck_zipf: Zipf,
-    /// Shortest ladder using only words at or above the familiar threshold (`None` if there is none).
+    /// Fewest moves when every intermediate word is at or above the familiar threshold (`None` if impossible).
     pub familiar_steps: Option<u32>,
     /// Mean degree of the words on shortest ladders: how many options each step offers.
     pub branching: f32,
@@ -91,7 +91,7 @@ pub fn features(g: &Graph, lex: &Lexicon, a: u32, b: u32, familiar: Zipf) -> Opt
     })
 }
 
-/// Shortest ladder whose intermediate words all satisfy `allowed`.
+/// Fewest moves from `a` to `b` when every intermediate word satisfies `allowed`.
 pub fn restricted_distance(
     g: &Graph,
     a: u32,
@@ -130,7 +130,6 @@ pub enum Tier {
 }
 
 impl Tier {
-    /// Tiers are bands of simulated solve rate, averaged over the novice, casual and expert personas.
     pub fn of(solve_rate: f32) -> Tier {
         match solve_rate {
             r if r >= 0.85 => Tier::Easy,
@@ -156,6 +155,8 @@ pub struct GenSpec {
     pub len: usize,
     pub tier: Option<Tier>,
     /// Start and target must be at least this familiar.
+    pub endpoint_zipf: Zipf,
+    /// Threshold for the familiar-only ladder feature.
     pub familiar: Zipf,
     pub min_steps: u32,
     pub max_steps: u32,
@@ -183,13 +184,14 @@ pub fn rate(g: &Graph, lex: &Lexicon, a: u32, b: u32, spec: &GenSpec, seed: u64)
     })
 }
 
-/// Draws a familiar start word, then a familiar target within the step range, until the simulated tier matches.
+/// Draws a familiar start word, then a familiar target within the step range, until the simulated tier
+/// matches (any tier but Unfair if none is requested) or `max_attempts` runs out.
 pub fn generate(g: &Graph, lex: &Lexicon, spec: &GenSpec, seed: u64) -> Option<Puzzle> {
     let mut rng = ChaCha8Rng::seed_from_u64(seed);
     let pool: Vec<u32> = (0..lex.len() as u32)
         .filter(|&v| {
             lex.codes[v as usize].len() == spec.len
-                && lex.zipf_of(v) >= spec.familiar
+                && lex.zipf_of(v) >= spec.endpoint_zipf
                 && g.degree(v) > 0
         })
         .collect();

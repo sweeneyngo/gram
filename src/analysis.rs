@@ -25,14 +25,9 @@ fn pairs_from(pool: &[u32], n: usize, rng: &mut ChaCha8Rng) -> Vec<(u32, u32)> {
         return Vec::new();
     }
     (0..n)
-        .map(|_| loop {
-            let (a, b) = (
-                *pool.choose(rng).unwrap_or(&0),
-                *pool.choose(rng).unwrap_or(&0),
-            );
-            if a != b {
-                break (a, b);
-            }
+        .map(|_| {
+            let two = rand::seq::index::sample(rng, pool.len(), 2);
+            (pool[two.index(0)], pool[two.index(1)])
         })
         .collect()
 }
@@ -67,7 +62,7 @@ pub fn stats(lex: &Lexicon, g: &Graph, lens: &[usize], max_sources: usize, seed:
             "largest comp.",
             "mean steps",
             "p90 steps",
-            "longest ladder (≥)",
+            "longest shortest ladder",
             "example",
         ],
     );
@@ -144,12 +139,11 @@ pub fn stats(lex: &Lexicon, g: &Graph, lens: &[usize], max_sources: usize, seed:
         ]);
     }
     t.note(format!(
-        "Distances are between words of the same length inside that length's largest component, from up to {max_sources} BFS sources per length; \"(sampled)\" marks a lower bound."
+        "Distances are between words of the same length inside that length's largest component, from up to {max_sources} BFS sources per length; \"(sampled)\" marks a lower bound; unmarked values are exact."
     ));
     t
 }
 
-/// How much does restricting the dictionary to common words change the game?
 pub fn study_frequency(
     lex: &Lexicon,
     rules: Rules,
@@ -261,7 +255,6 @@ fn pair_steps(g: &Graph, pairs: &[(u32, u32)]) -> Vec<u16> {
         .collect()
 }
 
-/// Same pairs under each rule set: what do insertion, deletion and swaps buy?
 pub fn study_rules(lex: &Lexicon, lens: &[usize], per_len: usize, seed: u64) -> Table {
     let mut t = Table::new(
         "Rule variants on the same word pairs",
@@ -700,7 +693,7 @@ pub fn cross_validated(items: &[Item], target: Target) -> Vec<f64> {
         .collect()
 }
 
-/// 95% bootstrap interval (over puzzles) of R²(model `hi`) − R²(model `lo`).
+/// R²(model `hi`) − R²(model `lo`) and its 95% bootstrap interval over puzzles, fitted models held fixed.
 pub fn bootstrap_gain(
     models: &Models,
     items: &[Item],
@@ -732,7 +725,6 @@ pub fn bootstrap_gain(
     (point, gains[50], gains[1949])
 }
 
-/// Strata with fewer puzzles than this are left out of the within-steps correlation.
 pub const MIN_STRATUM: usize = 25;
 
 /// Spearman ρ inside each group of puzzles with the same ladder length, averaged with weights = group size.

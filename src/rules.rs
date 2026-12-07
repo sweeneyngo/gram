@@ -3,7 +3,7 @@ use anyhow::{bail, Result};
 use std::fmt;
 use std::str::FromStr;
 
-/// Which single-step moves a ladder allows. Insert and delete always come together so the graph stays undirected.
+/// Which single-step moves a ladder allows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Rules {
     pub sub: bool,
