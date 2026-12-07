@@ -1,7 +1,7 @@
 import { h } from '../dom'
 import type { Engine } from '../engine/client'
 import type { Solved } from '../engine/schema'
-import { banner, chip, panel, statTile } from '../ui/kit'
+import { banner, chip, group, pageHead, panel, statTile } from '../ui/kit'
 import { tileRow } from '../ui/tiles'
 import { dagLegend, dagView } from './dag'
 import { dictionaryCard, type Form, movesCard, pairCard, read } from './form'
@@ -62,16 +62,22 @@ export function exploreView(engine: Engine, params: URLSearchParams): HTMLElemen
     perc.replaceChildren(percolationView(c, form.min, perc))
   })
   const curve = panel(
-    'Rare words hold long ladders together',
+    'Pairs still connected as rare words are removed',
     { cls: 'curve' },
-    h('p', { class: 'lede' }, 'Share of pairs of common words a ladder can still connect as rarer words leave the dictionary. The vertical line is your dictionary setting.'),
+    h('p', { class: 'lede' }, 'Each line is a word length. The vertical line is your dictionary setting.'),
     perc,
   )
   return h(
     'div',
-    { class: 'layout explore' },
-    pairCard(form, engine),
-    h('div', { class: 'main' }, result, curve),
-    h('aside', { class: 'side' }, movesCard(form), dictionaryCard(form)),
+    { class: 'page' },
+    pageHead('Explore', 'Find every shortest ladder between two words, under the rules and dictionary you choose.'),
+    h(
+      'div',
+      { class: 'layout explore' },
+      group('Search', 'pair-group', pairCard(form, engine)),
+      group('Results', 'main', result),
+      group('Settings', 'side', movesCard(form), dictionaryCard(form)),
+    ),
+    group('Rare words hold long ladders together', 'wide', curve),
   )
 }

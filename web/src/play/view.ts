@@ -3,7 +3,7 @@ import { h } from '../dom'
 import type { Engine } from '../engine/client'
 import { TierName } from '../engine/schema'
 import { dailySeed, href, intParam } from '../route'
-import { banner, field, linkButton, panel } from '../ui/kit'
+import { banner, field, group, linkButton, pageHead, panel } from '../ui/kit'
 import { tileRow } from '../ui/tiles'
 import { draw } from './board'
 import { start } from './state'
@@ -43,14 +43,14 @@ function dateOf(seed: number): string {
   return date.toLocaleDateString(undefined, { month: 'long', day: 'numeric' })
 }
 
-function settings(s: Setup, today: number): HTMLElement {
+function settings(s: Setup): HTMLElement {
   const modes = segmented('mode', [
     ['Daily', href('play'), s.mode === 'daily'],
     ['Practice', practiceLink(s, {}), s.mode === 'practice'],
   ])
-  if (s.mode === 'daily') return panel('Game', { cls: 'settings' }, field('Mode', modes), h('p', { class: 'dim' }, `${dateOf(today)}: everyone gets the same medium, four-letter puzzle today.`))
+  if (s.mode === 'daily') return panel('Puzzle', { cls: 'settings' }, field('Mode', modes), h('p', { class: 'dim' }, 'Daily puzzles are medium difficulty, four letters.'))
   return panel(
-    'Game',
+    'Puzzle',
     { cls: 'settings', foot: linkButton('New puzzle', practiceLink(s, {}), 'secondary', 'shuffle') },
     field('Mode', modes),
     field('Difficulty', segmented('difficulty', TierName.options.map((t) => [capital(t), practiceLink(s, { tier: t }), t === s.tier] as const))),
@@ -90,5 +90,6 @@ export function playView(engine: Engine, params: URLSearchParams): HTMLElement {
     }
     draw({ engine, stage, title, tag, next, game: start(p) })
   })
-  return h('div', { class: 'layout play' }, stage, h('aside', { class: 'side' }, settings(s, today), howTo()))
+  const head = s.mode === 'daily' ? pageHead('Daily puzzle', `${dateOf(today)}. The same puzzle for everyone today.`) : pageHead('Practice', 'As many puzzles as you like, at the difficulty you pick.')
+  return h('div', { class: 'page' }, head, h('div', { class: 'layout play' }, stage, h('aside', { class: 'side' }, group('Settings', 'side-group', settings(s)), group('Help', 'side-group', howTo()))))
 }

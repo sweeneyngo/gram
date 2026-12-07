@@ -1,7 +1,7 @@
 import { type Bar, barChart, stackedChart } from '../charts/bars'
 import { tableView, widthOf } from '../charts/frame'
 import { h, pct } from '../dom'
-import { chip, panel, statTile } from '../ui/kit'
+import { chip, group, pageHead, panel, statTile } from '../ui/kit'
 import { CLAIMS, DETOUR, GIANT, MODELS, RULES, SEARCH } from './data'
 
 const ORDINAL = ['var(--o1)', 'var(--o2)', 'var(--o3)', 'var(--o4)']
@@ -108,7 +108,15 @@ function glance(): HTMLElement {
 }
 
 export function findingsView(host: HTMLElement): HTMLElement {
-  const width = Math.min(WIDTH, widthOf(host) - 48)
-  const intro = h('p', { class: 'intro' }, 'What experiments on the full dictionary say about the game. Methods and raw tables are in the ', h('a', { href: 'https://github.com/sweeneyngo/gram#what-the-game-teaches' }, 'repository'), '.')
-  return h('div', { class: 'findings' }, intro, glance(), detour(width), giant(width), rules(width), search(width), difficulty(width), claims())
+  const width = Math.min(WIDTH, widthOf(host) - 64)
+  const head = pageHead('Findings', 'What experiments on the full dictionary say about the game. Methods and raw tables are in the ', h('a', { href: 'https://github.com/sweeneyngo/gram#what-the-game-teaches' }, 'repository'), '.')
+  return h(
+    'div',
+    { class: 'page findings' },
+    head,
+    group('At a glance', 'wide', glance()),
+    group('The word graph', 'wide', detour(width), giant(width), rules(width)),
+    group('Searching it', 'wide', search(width)),
+    group('Puzzle difficulty', 'wide', difficulty(width), claims()),
+  )
 }

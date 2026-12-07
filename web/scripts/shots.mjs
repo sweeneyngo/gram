@@ -8,9 +8,22 @@ const pages = {
   findings: '#/findings',
 }
 const views = {
+  wide: { viewport: { width: 1600, height: 1000 }, colorScheme: 'light' },
   light: { viewport: { width: 1200, height: 900 }, colorScheme: 'light' },
   dark: { viewport: { width: 1200, height: 900 }, colorScheme: 'dark' },
+  laptop: { viewport: { width: 1024, height: 768 }, colorScheme: 'light' },
+  tablet: { viewport: { width: 768, height: 1024 }, colorScheme: 'light' },
   phone: { viewport: { width: 390, height: 844 }, colorScheme: 'light' },
+  small: { viewport: { width: 360, height: 740 }, colorScheme: 'dark' },
+}
+
+// Elements that stick out past the viewport, ignoring those inside a horizontal scroller.
+function overflow() {
+  const scrolls = (el) => el !== null && (getComputedStyle(el).overflowX === 'auto' || scrolls(el.parentElement))
+  return [...document.querySelectorAll('body *')]
+    .filter((el) => el.getBoundingClientRect().right > innerWidth + 1 && !scrolls(el.parentElement))
+    .slice(0, 3)
+    .map((el) => `${el.tagName.toLowerCase()}.${el.className?.baseVal ?? el.className} right=${Math.round(el.getBoundingClientRect().right)}`)
 }
 
 mkdirSync('shots', { recursive: true })
@@ -25,6 +38,8 @@ for (const [view, options] of Object.entries(views)) {
     await page.waitForLoadState('networkidle')
     await page.waitForTimeout(1500)
     await page.screenshot({ path: `shots/${name}-${view}.png`, fullPage: true })
+    const out = await page.evaluate(overflow)
+    if (out.length > 0) errors.push(`${view} ${name} overflows: ${out.join(', ')}`)
   }
   await page.close()
 }

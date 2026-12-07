@@ -88,8 +88,8 @@ body > header {
   display: flex;
   align-items: center;
   gap: 28px;
-  padding: 18px 0;
-  margin-bottom: 24px;
+  padding: 20px 0;
+  margin-bottom: 32px;
 }
 
 .mark {
@@ -159,9 +159,34 @@ h3 {
 }
 
 /* Layout: a main column and a side column of cards. */
-.layout {
+.page {
+  display: grid;
+  gap: 56px;
+}
+
+.page-head h1 {
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.15;
+  margin: 0 0 8px;
+}
+
+.group {
   display: grid;
   gap: 20px;
+  align-content: start;
+  min-width: 0;
+}
+
+.group-title {
+  font-size: 20px;
+  font-weight: 750;
+  grid-column: 1 / -1;
+}
+
+.layout {
+  display: grid;
+  gap: 40px 32px;
   align-items: start;
 }
 
@@ -175,7 +200,7 @@ h3 {
   grid-template-rows: auto 1fr;
 }
 
-.explore .pair-card {
+.explore .pair-group {
   grid-area: pair;
 }
 
@@ -188,21 +213,30 @@ h3 {
 }
 
 .side,
-.main,
-.results,
-.findings {
+.results {
   display: grid;
-  gap: 20px;
+  gap: 24px;
   align-content: start;
+}
+
+.layout.play .side {
+  gap: 40px;
 }
 
 /* Card: the only boxed surface. */
 .panel {
   background: var(--panel);
   border: 2px solid var(--edge);
-  border-radius: 18px;
-  padding: 18px 22px;
+  border-radius: 20px;
+  padding: 24px 28px;
   min-width: 0;
+}
+
+.panel-head h3 {
+  font-size: 18px;
+  font-weight: 750;
+  color: var(--ink);
+  margin: 0;
 }
 
 .panel-head {
@@ -215,8 +249,8 @@ h3 {
 
 .panel-body {
   display: grid;
-  gap: 14px;
-  margin-top: 14px;
+  gap: 20px;
+  margin-top: 20px;
 }
 
 .panel-body:empty {
@@ -224,8 +258,8 @@ h3 {
 }
 
 .panel-foot {
-  margin: 18px -22px -18px;
-  padding: 14px 22px;
+  margin: 24px -28px -24px;
+  padding: 18px 28px;
   border-top: 2px solid var(--edge);
 }
 
@@ -696,7 +730,7 @@ h3 {
 }
 
 .choices .panel-body {
-  gap: 8px;
+  gap: 10px;
 }
 
 .choice {
@@ -902,6 +936,12 @@ dialog {
     grid-template-areas: 'pair' 'main' 'side';
     grid-template-rows: auto;
   }
+
+  .explore .side,
+  .layout.play .side {
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    align-items: start;
+  }
 }
 
 @media (max-width: 640px) {
@@ -913,22 +953,30 @@ dialog {
     padding: 0 12px;
   }
 
-  header {
+  body > header {
     gap: 12px;
-    margin-bottom: 12px;
+    margin-bottom: 16px;
   }
 
   #tabs a {
     padding: 6px 10px;
   }
 
+  .page {
+    gap: 40px;
+  }
+
+  .page-head h1 {
+    font-size: 26px;
+  }
+
   .panel {
-    padding: 16px;
+    padding: 20px 18px;
   }
 
   .panel-foot {
-    margin: 16px -16px -16px;
-    padding: 12px 16px;
+    margin: 20px -18px -20px;
+    padding: 14px 18px;
   }
 
   .entry-form {
@@ -946,6 +994,48 @@ dialog {
 
   .stat-tile .value {
     font-size: 24px;
+  }
+
+  .board .toolbar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .board .toolbar .spacer {
+    display: none;
+  }
+
+  .board .toolbar .btn {
+    padding: 9px 6px;
+    gap: 6px;
+  }
+  .claims tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 12px;
+    align-items: center;
+    padding: 12px 0;
+    border-top: 2px solid var(--edge);
+  }
+
+  .claims tr:first-child {
+    border-top: 0;
+  }
+
+  .claims td {
+    border: 0;
+    padding: 0;
+  }
+
+  .claims td:nth-child(2) {
+    grid-row: 2;
+    font-size: 13px;
+  }
+
+  .claims td:nth-child(3) {
+    grid-column: 2;
+    grid-row: 1 / span 2;
   }
 }
 

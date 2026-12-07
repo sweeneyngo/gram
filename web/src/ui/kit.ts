@@ -11,10 +11,20 @@ export function panel(title: string, parts: PanelParts, ...body: readonly Child[
   return h(
     'section',
     { class: `panel ${parts.cls ?? ''}` },
-    h('header', { class: 'panel-head' }, h('h2', {}, title), parts.aside ?? ''),
+    h('header', { class: 'panel-head' }, h('h3', {}, title), parts.aside ?? ''),
     h('div', { class: 'panel-body' }, ...body),
     parts.foot === undefined ? '' : h('footer', { class: 'panel-foot' }, parts.foot),
   )
+}
+
+/** The page's title and a one-line summary of what it is for. */
+export function pageHead(title: string, ...lede: readonly Child[]): HTMLElement {
+  return h('div', { class: 'page-head' }, h('h1', {}, title), h('p', { class: 'lede' }, ...lede))
+}
+
+/** A titled group of cards: the page's sections. */
+export function group(title: string, cls: string, ...cards: readonly Child[]): HTMLElement {
+  return h('section', { class: `group ${cls}` }, h('h2', { class: 'group-title' }, title), ...cards)
 }
 
 function content(label: string, name: IconName | undefined): Child[] {

@@ -61,7 +61,7 @@ function playing(ctx: Ctx): HTMLElement {
   const ladder = h('div', { class: 'ladder' }, ...rungs, entry(ctx), tileRow(g.puzzle.target, g.puzzle.target, 'target'))
   const n = moves(g)
   return panel(
-    ctx.title,
+    `${g.puzzle.start} → ${g.puzzle.target}`,
     { aside: chip(ctx.tag), foot: tools(ctx), cls: 'board' },
     progress(n, g.puzzle.steps, `${n} of ${g.puzzle.steps} moves`),
     ladder,
