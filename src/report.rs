@@ -26,15 +26,13 @@ impl Table {
     }
 
     pub fn markdown(&self) -> String {
-        let mut out = format!("### {}\n\n", self.title);
         let line = |cells: &[String]| format!("| {} |\n", cells.join(" | "));
-        out += &line(&self.headers);
-        out += &line(
-            &self
-                .headers
-                .iter()
-                .map(|_| "---".to_string())
-                .collect::<Vec<_>>(),
+        let rule: Vec<String> = self.headers.iter().map(|_| "---".to_string()).collect();
+        let mut out = format!(
+            "### {}\n\n{}{}",
+            self.title,
+            line(&self.headers),
+            line(&rule)
         );
         self.rows.iter().for_each(|r| out += &line(r));
         self.notes.iter().for_each(|n| out += &format!("\n{n}\n"));
@@ -42,29 +40,32 @@ impl Table {
     }
 }
 
-pub fn f(x: f64, digits: usize) -> String {
-    if x.is_nan() {
-        "–".into()
-    } else {
-        format!("{x:.digits$}")
+/// A number to `digits` decimals, or "–" when there is no value.
+pub fn f(x: impl Into<Option<f64>>, digits: usize) -> String {
+    match x.into() {
+        Some(x) if x.is_finite() => format!("{x:.digits$}"),
+        _ => "–".into(),
     }
 }
 
-pub fn pct(x: f64) -> String {
-    format!("{}%", f(100.0 * x, 1))
-}
-
-pub fn mean(xs: &[f64]) -> f64 {
-    xs.iter().sum::<f64>() / xs.len() as f64
-}
-
-pub fn quantile(xs: &[f64], q: f64) -> f64 {
-    if xs.is_empty() {
-        return f64::NAN;
+pub fn pct(x: impl Into<Option<f64>>) -> String {
+    match x.into() {
+        Some(x) if x.is_finite() => format!("{}%", f(100.0 * x, 1)),
+        _ => "–".into(),
     }
+}
+
+pub fn mean(xs: &[f64]) -> Option<f64> {
+    (!xs.is_empty()).then(|| xs.iter().sum::<f64>() / xs.len() as f64)
+}
+
+/// Linear-interpolated quantile, so the median of an even count averages the middle two.
+pub fn quantile(xs: &[f64], q: f64) -> Option<f64> {
     let mut v = xs.to_vec();
     v.sort_by(f64::total_cmp);
-    v[((v.len() - 1) as f64 * q).round() as usize]
+    let pos = (v.len().checked_sub(1)? as f64) * q;
+    let (lo, hi) = (v[pos.floor() as usize], v[pos.ceil() as usize]);
+    Some(lo + (hi - lo) * pos.fract())
 }
 
 fn ranks(xs: &[f64]) -> Vec<f64> {
@@ -84,59 +85,79 @@ fn ranks(xs: &[f64]) -> Vec<f64> {
     r
 }
 
-pub fn pearson(x: &[f64], y: &[f64]) -> f64 {
-    let (mx, my) = (mean(x), mean(y));
-    let (mut sxy, mut sxx, mut syy) = (0.0, 0.0, 0.0);
-    for (a, b) in x.iter().zip(y) {
-        sxy += (a - mx) * (b - my);
-        sxx += (a - mx).powi(2);
-        syy += (b - my).powi(2);
-    }
-    sxy / (sxx * syy).sqrt()
+/// `None` when either side has no variance.
+pub fn pearson(x: &[f64], y: &[f64]) -> Option<f64> {
+    let (mx, my) = (mean(x)?, mean(y)?);
+    let (sxy, sxx, syy) = x
+        .iter()
+        .zip(y)
+        .fold((0.0, 0.0, 0.0), |(sxy, sxx, syy), (a, b)| {
+            (
+                sxy + (a - mx) * (b - my),
+                sxx + (a - mx).powi(2),
+                syy + (b - my).powi(2),
+            )
+        });
+    (sxx > 0.0 && syy > 0.0).then(|| sxy / (sxx * syy).sqrt())
 }
 
-pub fn spearman(x: &[f64], y: &[f64]) -> f64 {
+pub fn spearman(x: &[f64], y: &[f64]) -> Option<f64> {
     pearson(&ranks(x), &ranks(y))
 }
 
-/// Ordinary least squares with an intercept: normal equations plus a 1e-9 ridge, Gauss–Jordan with partial pivoting.
-pub fn ols(rows: &[Vec<f64>], y: &[f64]) -> Vec<f64> {
-    let k = rows[0].len() + 1;
-    let mut a = vec![vec![0.0; k + 1]; k];
-    for (r, &t) in rows.iter().zip(y) {
-        let x: Vec<f64> = std::iter::once(1.0).chain(r.iter().copied()).collect();
-        for i in 0..k {
-            for j in 0..k {
-                a[i][j] += x[i] * x[j];
+/// Coefficients of a linear model; `beta[0]` is the intercept.
+#[derive(Clone, Debug)]
+pub struct Linear {
+    beta: Vec<f64>,
+}
+
+impl Linear {
+    /// Ordinary least squares with an intercept via the normal equations (Gauss–Jordan, partial pivoting).
+    /// `None` when there are no rows or the design is singular (collinear or constant features).
+    pub fn fit(rows: &[Vec<f64>], y: &[f64]) -> Option<Linear> {
+        let k = rows.first()?.len() + 1;
+        let mut a = vec![vec![0.0; k + 1]; k];
+        for (r, &t) in rows.iter().zip(y) {
+            let x: Vec<f64> = std::iter::once(1.0).chain(r.iter().copied()).collect();
+            for i in 0..k {
+                for j in 0..k {
+                    a[i][j] += x[i] * x[j];
+                }
+                a[i][k] += x[i] * t;
             }
-            a[i][k] += x[i] * t;
         }
-    }
-    (0..k).for_each(|i| a[i][i] += 1e-9);
-    for c in 0..k {
-        let p = (c..k)
-            .max_by(|&i, &j| a[i][c].abs().total_cmp(&a[j][c].abs()))
-            .unwrap_or(c);
-        a.swap(c, p);
-        for r in 0..k {
-            if r != c {
+        let scale = (0..k).map(|i| a[i][i]).fold(0.0, f64::max);
+        for c in 0..k {
+            let p = (c..k).max_by(|&i, &j| a[i][c].abs().total_cmp(&a[j][c].abs()))?;
+            a.swap(c, p);
+            if a[c][c].abs() <= 1e-12 * scale {
+                return None;
+            }
+            for r in (0..k).filter(|&r| r != c) {
                 let m = a[r][c] / a[c][c];
                 (c..=k).for_each(|j| a[r][j] -= m * a[c][j]);
             }
         }
+        Some(Linear {
+            beta: (0..k).map(|i| a[i][k] / a[i][i]).collect(),
+        })
     }
-    (0..k).map(|i| a[i][k] / a[i][i]).collect()
+
+    pub fn predict(&self, row: &[f64]) -> f64 {
+        self.beta[0]
+            + row
+                .iter()
+                .zip(&self.beta[1..])
+                .map(|(x, b)| x * b)
+                .sum::<f64>()
+    }
 }
 
-pub fn predict(beta: &[f64], row: &[f64]) -> f64 {
-    beta[0] + row.iter().zip(&beta[1..]).map(|(x, b)| x * b).sum::<f64>()
-}
-
-pub fn r2(pred: &[f64], y: &[f64]) -> f64 {
-    let my = mean(y);
+pub fn r2(pred: &[f64], y: &[f64]) -> Option<f64> {
+    let my = mean(y)?;
     let ss_res: f64 = pred.iter().zip(y).map(|(p, t)| (t - p).powi(2)).sum();
     let ss_tot: f64 = y.iter().map(|t| (t - my).powi(2)).sum();
-    1.0 - ss_res / ss_tot
+    (ss_tot > 0.0).then(|| 1.0 - ss_res / ss_tot)
 }
 
 #[cfg(test)]
@@ -146,15 +167,23 @@ mod tests {
     #[test]
     fn stats_helpers() {
         assert_eq!(ranks(&[3.0, 1.0, 3.0, 2.0]), vec![2.5, 0.0, 2.5, 1.0]);
-        assert!((spearman(&[1.0, 2.0, 3.0], &[10.0, 20.0, 15.0]) - 0.5).abs() < 1e-9);
+        assert!((spearman(&[1.0, 2.0, 3.0], &[10.0, 20.0, 15.0]).unwrap() - 0.5).abs() < 1e-9);
+        assert_eq!(spearman(&[1.0, 1.0], &[1.0, 2.0]), None);
+        assert_eq!(quantile(&[1.0, 4.0, 2.0, 3.0], 0.5), Some(2.5));
+        assert_eq!(quantile(&[], 0.5), None);
+        assert_eq!(mean(&[]), None);
         let rows: Vec<Vec<f64>> = (0..20)
             .map(|i| vec![i as f64, (i * i % 7) as f64])
             .collect();
         let y: Vec<f64> = rows.iter().map(|r| 1.5 + 2.0 * r[0] - 0.5 * r[1]).collect();
-        let beta = ols(&rows, &y);
-        assert!(beta
+        let model = Linear::fit(&rows, &y).unwrap();
+        assert!(model
+            .beta
             .iter()
             .zip([1.5, 2.0, -0.5])
             .all(|(b, t)| (b - t).abs() < 1e-6));
+        let collinear: Vec<Vec<f64>> = (0..20).map(|i| vec![i as f64, 2.0 * i as f64]).collect();
+        assert!(Linear::fit(&collinear, &y).is_none());
+        assert!(Linear::fit(&[], &[]).is_none());
     }
 }

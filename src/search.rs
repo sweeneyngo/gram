@@ -1,25 +1,75 @@
 use crate::graph::Graph;
-use crate::lexicon::Lexicon;
-use crate::rules::INF;
+use crate::lexicon::{Lexicon, WordId};
 use rayon::prelude::*;
 use std::cmp::Reverse;
-use std::collections::BinaryHeap;
+use std::collections::{BinaryHeap, VecDeque};
+use std::num::NonZeroU16;
 use std::sync::Arc;
 
 pub const DEFAULT_LANDMARKS: usize = 16;
 
-pub const UNREACHED: u16 = u16::MAX;
+/// Hop distance from one source to every word; `None` where no ladder exists.
+#[derive(Clone)]
+pub struct Distances(Vec<Option<NonZeroU16>>);
+
+impl Distances {
+    pub fn get(&self, v: WordId) -> Option<u16> {
+        self.0[v.index()].map(|d| d.get() - 1)
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (WordId, u16)> + '_ {
+        self.0
+            .iter()
+            .enumerate()
+            .filter_map(|(i, d)| Some((WordId::from_index(i), d.as_ref()?.get() - 1)))
+    }
+}
+
+/// Hop distance from `src` to every word.
+pub fn distances(g: &Graph, src: WordId) -> Distances {
+    let mut dist = vec![None; g.n()];
+    dist[src.index()] = NonZeroU16::new(1);
+    let mut frontier = vec![src];
+    let mut next = Vec::new();
+    let mut d: u16 = 1;
+    while !frontier.is_empty() {
+        d += 1;
+        for &v in &frontier {
+            for &w in g.neighbors(v) {
+                if dist[w.index()].is_none() {
+                    dist[w.index()] = NonZeroU16::new(d);
+                    next.push(w);
+                }
+            }
+        }
+        std::mem::swap(&mut frontier, &mut next);
+        next.clear();
+    }
+    Distances(dist)
+}
+
+/// A non-empty sequence of words, each one legal move from the last.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ladder(Vec<WordId>);
+
+impl Ladder {
+    pub fn words(&self) -> &[WordId] {
+        &self.0
+    }
+
+    pub fn steps(&self) -> u32 {
+        self.0.len() as u32 - 1
+    }
+
+    pub fn spelled(&self, lex: &Lexicon) -> Vec<String> {
+        self.0.iter().map(|&v| lex.word(v)).collect()
+    }
+}
 
 #[derive(Clone, Debug, Default)]
 pub struct Outcome {
-    pub path: Option<Vec<u32>>,
+    pub ladder: Option<Ladder>,
     pub expanded: u64,
-}
-
-impl Outcome {
-    pub fn steps(&self) -> Option<usize> {
-        self.path.as_ref().map(|p| p.len() - 1)
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum, serde::Serialize)]
@@ -43,7 +93,7 @@ pub struct Searcher<'a> {
     epoch: u32,
     seen: [Vec<u32>; 2],
     dist: [Vec<u32>; 2],
-    parent: [Vec<u32>; 2],
+    parent: [Vec<WordId>; 2],
     closed: Vec<u32>,
     pub landmarks: Option<Arc<Landmarks>>,
     pub check_components: bool,
@@ -52,13 +102,14 @@ pub struct Searcher<'a> {
 impl<'a> Searcher<'a> {
     pub fn new(g: &'a Graph, lex: &'a Lexicon) -> Self {
         let n = g.n();
+        let origin = WordId::from_index(0);
         Searcher {
             g,
             lex,
             epoch: 0,
             seen: [vec![0; n], vec![0; n]],
             dist: [vec![0; n], vec![0; n]],
-            parent: [vec![0; n], vec![0; n]],
+            parent: [vec![origin; n], vec![origin; n]],
             closed: vec![0; n],
             landmarks: None,
             check_components: true,
@@ -79,74 +130,65 @@ impl<'a> Searcher<'a> {
         self.epoch += 1;
     }
 
-    fn known(&self, side: usize, v: u32) -> Option<u32> {
-        (self.seen[side][v as usize] == self.epoch).then(|| self.dist[side][v as usize])
+    fn known(&self, side: usize, v: WordId) -> Option<u32> {
+        (self.seen[side][v.index()] == self.epoch).then(|| self.dist[side][v.index()])
     }
 
-    fn set(&mut self, side: usize, v: u32, d: u32, p: u32) {
-        let i = v as usize;
-        self.seen[side][i] = self.epoch;
-        self.dist[side][i] = d;
-        self.parent[side][i] = p;
+    fn set(&mut self, side: usize, v: WordId, d: u32, p: WordId) {
+        self.seen[side][v.index()] = self.epoch;
+        self.dist[side][v.index()] = d;
+        self.parent[side][v.index()] = p;
     }
 
-    fn trace(&self, side: usize, mut v: u32) -> Vec<u32> {
+    fn trace(&self, side: usize, mut v: WordId) -> Vec<WordId> {
         let mut out = vec![v];
-        while self.parent[side][v as usize] != v {
-            v = self.parent[side][v as usize];
+        while self.parent[side][v.index()] != v {
+            v = self.parent[side][v.index()];
             out.push(v);
         }
         out.reverse();
         out
     }
 
-    pub fn solve(&mut self, algo: Algo, a: u32, b: u32) -> Outcome {
+    pub fn solve(&mut self, algo: Algo, a: WordId, b: WordId) -> Outcome {
         if self.check_components && !self.g.connected(a, b) {
             return Outcome::default();
         }
+        let (rules, lex, t) = (self.g.rules(), self.lex, self.lex.code(b));
+        let edit = move |v: WordId| rules.lower_bound(lex.code(v), t);
         match algo {
             Algo::Bfs => self.bfs(a, b),
             Algo::Bidir => self.bidir(a, b),
-            Algo::Astar => {
-                let (rules, codes, t) = (self.g.rules, &self.lex.codes, self.lex.codes[b as usize]);
-                self.astar(a, b, |v| rules.edit_lower_bound(codes[v as usize], t))
-            }
+            Algo::Astar => self.astar(a, b, edit),
             Algo::Alt => {
                 let g = self.g;
                 let lm = self
                     .landmarks
                     .get_or_insert_with(|| Arc::new(Landmarks::select(g, DEFAULT_LANDMARKS)))
                     .clone();
-                let (rules, codes, t) = (self.g.rules, &self.lex.codes, self.lex.codes[b as usize]);
-                self.astar(a, b, |v| {
-                    lm.bound(v, b)
-                        .max(rules.edit_lower_bound(codes[v as usize], t))
-                })
+                self.astar(a, b, |v| edit(v).map(|h| h.max(lm.bound(v, b))))
             }
             Algo::Oracle => {
                 let d = distances(self.g, b);
-                self.astar(a, b, |v| match d[v as usize] {
-                    UNREACHED => INF,
-                    x => u32::from(x),
-                })
+                self.astar(a, b, |v| d.get(v).map(u32::from))
             }
         }
     }
 
-    pub fn bfs(&mut self, a: u32, b: u32) -> Outcome {
+    pub fn bfs(&mut self, a: WordId, b: WordId) -> Outcome {
         self.reset();
         self.set(0, a, 0, a);
-        let mut queue = std::collections::VecDeque::from([a]);
+        let mut queue = VecDeque::from([a]);
         let mut expanded = 0;
         while let Some(v) = queue.pop_front() {
             if v == b {
                 return Outcome {
-                    path: Some(self.trace(0, b)),
+                    ladder: Some(Ladder(self.trace(0, b))),
                     expanded,
                 };
             }
             expanded += 1;
-            let d = self.dist[0][v as usize];
+            let d = self.dist[0][v.index()];
             for &w in self.g.neighbors(v) {
                 if self.known(0, w).is_none() {
                     self.set(0, w, d + 1, v);
@@ -155,18 +197,18 @@ impl<'a> Searcher<'a> {
             }
         }
         Outcome {
-            path: None,
+            ladder: None,
             expanded,
         }
     }
 
-    pub fn bidir(&mut self, a: u32, b: u32) -> Outcome {
+    pub fn bidir(&mut self, a: WordId, b: WordId) -> Outcome {
         self.reset();
         self.set(0, a, 0, a);
         self.set(1, b, 0, b);
         if a == b {
             return Outcome {
-                path: Some(vec![a]),
+                ladder: Some(Ladder(vec![a])),
                 expanded: 0,
             };
         }
@@ -177,7 +219,7 @@ impl<'a> Searcher<'a> {
             let mut next = Vec::new();
             for &v in &frontier[side] {
                 expanded += 1;
-                let d = self.dist[side][v as usize];
+                let d = self.dist[side][v.index()];
                 for &w in self.g.neighbors(v) {
                     if self.known(side, w).is_none() {
                         self.set(side, w, d + 1, v);
@@ -185,7 +227,7 @@ impl<'a> Searcher<'a> {
                     }
                     if self.known(1 - side, w).is_some() {
                         return Outcome {
-                            path: Some(self.join(w)),
+                            ladder: Some(self.join(w)),
                             expanded,
                         };
                     }
@@ -194,28 +236,28 @@ impl<'a> Searcher<'a> {
             frontier[side] = next;
         }
         Outcome {
-            path: None,
+            ladder: None,
             expanded,
         }
     }
 
-    fn join(&self, meet: u32) -> Vec<u32> {
+    fn join(&self, meet: WordId) -> Ladder {
         let mut path = self.trace(0, meet);
         let mut back = self.trace(1, meet);
         back.pop();
         path.extend(back.into_iter().rev());
-        path
+        Ladder(path)
     }
 
     /// A* on unit edge costs with a bucket queue keyed by f; each bucket is LIFO.
-    pub fn astar(&mut self, a: u32, b: u32, h: impl Fn(u32) -> u32) -> Outcome {
+    /// `h` returns `None` where the target is unreachable, which prunes that word.
+    pub fn astar(&mut self, a: WordId, b: WordId, h: impl Fn(WordId) -> Option<u32>) -> Outcome {
         self.reset();
-        let h0 = h(a);
-        if h0 >= INF {
+        let Some(h0) = h(a) else {
             return Outcome::default();
-        }
+        };
         self.set(0, a, 0, a);
-        let mut buckets: Vec<Vec<u32>> = vec![Vec::new(); h0 as usize + 1];
+        let mut buckets: Vec<Vec<WordId>> = vec![Vec::new(); h0 as usize + 1];
         buckets[h0 as usize].push(a);
         let mut f = h0 as usize;
         let mut expanded = 0;
@@ -224,28 +266,25 @@ impl<'a> Searcher<'a> {
                 f += 1;
                 continue;
             };
-            if self.closed[v as usize] == self.epoch {
+            if self.closed[v.index()] == self.epoch {
                 continue;
             }
             if v == b {
                 return Outcome {
-                    path: Some(self.trace(0, b)),
+                    ladder: Some(Ladder(self.trace(0, b))),
                     expanded,
                 };
             }
-            self.closed[v as usize] = self.epoch;
+            self.closed[v.index()] = self.epoch;
             expanded += 1;
-            let g = self.dist[0][v as usize] + 1;
+            let g = self.dist[0][v.index()] + 1;
             for &w in self.g.neighbors(v) {
                 if self.known(0, w).is_some_and(|old| old <= g) {
                     continue;
                 }
-                let hw = h(w);
-                if hw >= INF {
-                    continue;
-                }
+                let Some(hw) = h(w) else { continue };
                 self.set(0, w, g, v);
-                self.closed[w as usize] = 0;
+                self.closed[w.index()] = 0;
                 let fw = (g + hw) as usize;
                 if fw >= buckets.len() {
                     buckets.resize(fw + 1, Vec::new());
@@ -255,38 +294,41 @@ impl<'a> Searcher<'a> {
             }
         }
         Outcome {
-            path: None,
+            ladder: None,
             expanded,
         }
     }
 
     /// Among the shortest ladders, the one that leans most on common words.
-    pub fn familiar_shortest(&mut self, a: u32, b: u32) -> Option<Vec<u32>> {
+    pub fn familiar_shortest(&mut self, a: WordId, b: WordId) -> Option<Ladder> {
         const STEP: u32 = 100_000;
-        let cost: Vec<u32> = self
-            .lex
-            .zipf
-            .iter()
-            .map(|&z| STEP + (100.0 * (8.0 - z).clamp(0.0, 8.0)) as u32)
-            .collect();
-        self.cheapest(a, b, &cost).map(|(p, _)| p)
+        let lex = self.lex;
+        self.cheapest(a, b, |v| {
+            STEP + (100.0 * (8.0 - lex.zipf(v).get()).clamp(0.0, 8.0)) as u32
+        })
+        .map(|(l, _)| l)
     }
 
-    /// Cheapest ladder when entering word `v` costs `cost[v]` (Dijkstra).
-    pub fn cheapest(&mut self, a: u32, b: u32, cost: &[u32]) -> Option<(Vec<u32>, u32)> {
+    /// Cheapest ladder when entering word `v` costs `cost(v)` (Dijkstra).
+    pub fn cheapest(
+        &mut self,
+        a: WordId,
+        b: WordId,
+        cost: impl Fn(WordId) -> u32,
+    ) -> Option<(Ladder, u32)> {
         self.reset();
         self.set(0, a, 0, a);
         let mut heap = BinaryHeap::from([Reverse((0u32, a))]);
         while let Some(Reverse((d, v))) = heap.pop() {
-            if self.closed[v as usize] == self.epoch {
+            if self.closed[v.index()] == self.epoch {
                 continue;
             }
-            self.closed[v as usize] = self.epoch;
+            self.closed[v.index()] = self.epoch;
             if v == b {
-                return Some((self.trace(0, b), d));
+                return Some((Ladder(self.trace(0, b)), d));
             }
             for &w in self.g.neighbors(v) {
-                let nd = d + cost[w as usize];
+                let nd = d + cost(w);
                 if self.known(0, w).is_none_or(|old| nd < old) {
                     self.set(0, w, nd, v);
                     heap.push(Reverse((nd, w)));
@@ -297,81 +339,51 @@ impl<'a> Searcher<'a> {
     }
 }
 
-/// Hop distance from `src` to every word; `UNREACHED` where no ladder exists.
-pub fn distances(g: &Graph, src: u32) -> Vec<u16> {
-    let mut dist = vec![UNREACHED; g.n()];
-    dist[src as usize] = 0;
-    let mut frontier = vec![src];
-    let mut next = Vec::new();
-    let mut d = 0u16;
-    while !frontier.is_empty() {
-        d += 1;
-        for &v in &frontier {
-            for &w in g.neighbors(v) {
-                if dist[w as usize] == UNREACHED {
-                    dist[w as usize] = d;
-                    next.push(w);
-                }
-            }
-        }
-        std::mem::swap(&mut frontier, &mut next);
-        next.clear();
-    }
-    dist
-}
-
 /// Precomputed BFS distances from a few far-apart words. For any v, t: d(v,t) ≥ |d(L,v) − d(L,t)|.
 pub struct Landmarks {
-    pub ids: Vec<u32>,
-    dist: Vec<Vec<u16>>,
+    pub ids: Vec<WordId>,
+    dist: Vec<Distances>,
 }
 
 impl Landmarks {
     pub fn select(g: &Graph, k: usize) -> Landmarks {
-        let mut ids = Vec::new();
-        let mut dist: Vec<Vec<u16>> = Vec::new();
-        let Some(giant) = g.giant() else {
-            return Landmarks { ids, dist };
+        let members: Vec<WordId> = match g.giant() {
+            Some(giant) => g.ids().filter(|&v| g.component(v) == giant).collect(),
+            None => Vec::new(),
         };
-        let members: Vec<u32> = (0..g.n() as u32)
-            .filter(|&v| g.component[v as usize] == giant)
-            .collect();
         let mut nearest = vec![u16::MAX; g.n()];
-        let mut pick = members[0];
-        for _ in 0..k {
-            let d = distances(g, pick);
-            nearest
-                .iter_mut()
-                .zip(&d)
-                .for_each(|(m, &x)| *m = (*m).min(x));
-            ids.push(pick);
+        let mut ids = Vec::new();
+        let mut dist = Vec::new();
+        let mut pick = members.first().copied();
+        while let (Some(p), true) = (pick, ids.len() < k) {
+            let d = distances(g, p);
+            d.iter()
+                .for_each(|(v, x)| nearest[v.index()] = nearest[v.index()].min(x));
+            ids.push(p);
             dist.push(d);
-            pick = *members
+            pick = members
                 .iter()
-                .max_by_key(|&&v| (nearest[v as usize], std::cmp::Reverse(v)))
-                .unwrap_or(&pick);
+                .copied()
+                .max_by_key(|&v| (nearest[v.index()], Reverse(v)));
         }
         Landmarks { ids, dist }
     }
 
-    pub fn bound(&self, v: u32, t: u32) -> u32 {
+    pub fn bound(&self, v: WordId, t: WordId) -> u32 {
         self.dist
             .iter()
-            .filter_map(|d| match (d[v as usize], d[t as usize]) {
-                (UNREACHED, _) | (_, UNREACHED) => None,
-                (x, y) => Some(u32::from(x.abs_diff(y))),
-            })
+            .filter_map(|d| Some(u32::from(d.get(v)?.abs_diff(d.get(t)?))))
             .max()
             .unwrap_or(0)
     }
 }
 
-/// BFS from every source in parallel; `f` folds each source's distance row into a per-thread accumulator.
+/// BFS from every source in parallel; `f` folds each source's distances into a per-thread accumulator.
 pub fn fold_sources<T: Send>(
     g: &Graph,
-    sources: &[u32],
+    sources: &[WordId],
     init: impl Fn() -> T + Sync + Send,
-    f: impl Fn(T, u32, &[u16]) -> T + Sync + Send,
+    f: impl Fn(T, WordId, &Distances) -> T + Sync + Send,
     merge: impl Fn(T, T) -> T + Sync + Send,
 ) -> T {
     sources
