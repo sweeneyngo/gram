@@ -3,7 +3,7 @@ import { h } from '../dom'
 import type { Engine } from '../engine/client'
 import { TierName } from '../engine/schema'
 import { dailySeed, href, intParam } from '../route'
-import { banner, field, group, linkButton, pageHead, panel } from '../ui/kit'
+import { actions, banner, field, group, linkButton, pageHead, panel } from '../ui/kit'
 import { tileRow } from '../ui/tiles'
 import { draw } from './board'
 import { start } from './state'
@@ -51,7 +51,7 @@ function settings(s: Setup): HTMLElement {
   if (s.mode === 'daily') return panel('Options', { cls: 'settings' }, field('Mode', modes), h('p', { class: 'dim' }, 'Daily puzzles are medium difficulty, four letters.'))
   return panel(
     'Options',
-    { cls: 'settings', foot: linkButton('New puzzle', practiceLink(s, {}), 'secondary', 'shuffle') },
+    { cls: 'settings', foot: actions([], linkButton('New puzzle', practiceLink(s, {}), 'secondary', 'shuffle')) },
     field('Mode', modes),
     field('Difficulty', segmented('difficulty', TierName.options.map((t) => [capital(t), practiceLink(s, { tier: t }), t === s.tier] as const))),
     field('Letters', segmented('letters', LENS.map((n) => [String(n), practiceLink(s, { len: n }), n === s.len] as const))),
@@ -85,7 +85,7 @@ export function playView(engine: Engine, params: URLSearchParams): HTMLElement {
   const next = practiceLink(s, {})
   void engine.puzzle(s.tier, s.len, s.seed).then((p) => {
     if (p === null) {
-      stage.replaceChildren(panel(title, { cls: 'board', foot: linkButton('Try another', next, 'primary', 'shuffle') }, banner(`No ${s.tier} ${s.len}-letter puzzle came up for this seed.`, 'bad')))
+      stage.replaceChildren(panel(title, { cls: 'board', foot: actions([], linkButton('Try another', next, 'primary', 'shuffle')) }, banner(`No ${s.tier} ${s.len}-letter puzzle came up for this seed.`, 'bad')))
       return
     }
     draw({ engine, stage, title, tag, next, game: start(p) })

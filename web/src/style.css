@@ -195,7 +195,7 @@ h3 {
 }
 
 .layout.explore {
-  grid-template-columns: 340px minmax(0, 1fr);
+  grid-template-columns: 360px minmax(0, 1fr);
   grid-template-areas: 'pair main' 'side main';
   grid-template-rows: auto 1fr;
 }
@@ -392,6 +392,20 @@ h3 {
 .chip.pick.on {
   border-color: var(--accent);
   background: var(--accent-tint);
+}
+
+.pair-card .toolbar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.pair-card .toolbar .spacer {
+  display: none;
+}
+
+.pair-card .toolbar .btn {
+  padding-inline: 8px;
 }
 
 .picks {
@@ -607,9 +621,7 @@ h3 {
 
 .entry-form {
   display: flex;
-  gap: 12px;
-  align-items: center;
-  margin-left: 98px;
+  justify-content: center;
 }
 
 .row.entry {
@@ -698,11 +710,6 @@ h3 {
   grid-template-columns: 1fr auto 1fr;
   align-items: end;
   gap: 8px;
-}
-
-.pair .btn.wide {
-  grid-column: 1 / -1;
-  margin-top: 6px;
 }
 
 .word-field {
@@ -979,11 +986,6 @@ dialog {
     padding: 14px 18px;
   }
 
-  .entry-form {
-    margin-left: 0;
-    flex-direction: column;
-  }
-
   .stats {
     gap: 28px;
   }
@@ -1002,6 +1004,10 @@ dialog {
     gap: 8px;
   }
 
+  .result-panel .toolbar {
+    grid-template-columns: 1fr 1fr;
+  }
+
   .board .toolbar .spacer {
     display: none;
   }
@@ -1009,6 +1015,10 @@ dialog {
   .board .toolbar .btn {
     padding: 9px 6px;
     gap: 6px;
+  }
+
+  .board .toolbar .enter {
+    grid-column: 1 / -1;
   }
   .claims tr {
     display: grid;

@@ -1,10 +1,13 @@
 import { h } from '../dom'
 import type { Engine } from '../engine/client'
-import { banner, button, chip, linkButton, panel, progress, stat } from '../ui/kit'
+import { actions, banner, button, chip, linkButton, panel, progress, stat } from '../ui/kit'
+import { icon } from '../ui/icons'
 import { entryRow, tileRow } from '../ui/tiles'
 import { current, type Event, type Game, moves, noteText, step } from './state'
 
 export type Ctx = { readonly engine: Engine; readonly stage: HTMLElement; readonly title: string; readonly tag: string; readonly next: string; game: Game }
+
+const ENTRY = 'entry'
 
 function act(ctx: Ctx, e: Event): void {
   ctx.game = step(ctx.game, e)
@@ -14,7 +17,7 @@ function act(ctx: Ctx, e: Event): void {
 function entry(ctx: Ctx): HTMLElement {
   const { puzzle } = ctx.game
   const e = entryRow(puzzle.start.length, puzzle.target)
-  const form = h('form', { class: 'entry-form' }, e.row, h('button', { type: 'submit', class: 'btn primary' }, 'Enter'))
+  const form = h('form', { class: 'entry-form', id: ENTRY }, e.row)
   form.addEventListener('submit', (ev) => {
     ev.preventDefault()
     const word = e.input.value
@@ -52,7 +55,8 @@ function tools(ctx: Ctx): HTMLElement {
   const quit = button('Give up', 'ghost', () => {
     act(ctx, { kind: 'reveal', ladder: g.puzzle.example })
   }, 'flag')
-  return h('div', { class: 'toolbar' }, undo, hint, h('span', { class: 'spacer' }), quit)
+  const enter = h('button', { type: 'submit', form: ENTRY, class: 'btn primary enter' }, icon('check'), h('span', {}, 'Enter'))
+  return actions([undo, hint, quit], enter)
 }
 
 function playing(ctx: Ctx): HTMLElement {
@@ -91,12 +95,12 @@ function finished(ctx: Ctx): HTMLElement {
       copy.lastChild?.replaceWith(h('span', {}, 'Copied'))
     })
   }, 'copy')
-  const actions = h('div', { class: 'toolbar' }, linkButton('Next puzzle', ctx.next, 'primary', 'arrow'), copy)
+  const foot = actions([copy], linkButton('Next puzzle', ctx.next, 'primary', 'arrow'))
   const won = g.phase === 'won'
   const stats = h('div', { class: 'stats' }, stat(won ? String(moves(g)) : '–', 'your moves'), stat(String(g.puzzle.steps), 'shortest'), stat(String(g.hints), g.hints === 1 ? 'hint' : 'hints'))
   const perfect = won && moves(g) === g.puzzle.steps
   const ladders = h('div', { class: 'ladders' }, won ? column('Your ladder', g.path, g.puzzle.target) : '', perfect ? '' : column('A shortest ladder', won ? g.puzzle.example : g.reveal, g.puzzle.target))
-  return panel(won ? 'Solved' : 'Answer', { aside: chip(ctx.tag), foot: actions, cls: 'board result-panel' }, verdict(g), stats, ladders)
+  return panel(won ? 'Solved' : 'Answer', { aside: chip(ctx.tag), foot, cls: 'board result-panel' }, verdict(g), stats, ladders)
 }
 
 export function draw(ctx: Ctx): void {

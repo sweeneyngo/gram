@@ -41,6 +41,11 @@ export function linkButton(label: string, to: string, kind: Kind, name?: IconNam
   return h('a', { class: `btn ${kind}`, href: to }, ...content(label, name))
 }
 
+/** Every card footer: secondary actions on the left, the one primary action on the right. */
+export function actions(secondary: readonly Child[], primary: Child): HTMLElement {
+  return h('div', { class: 'toolbar' }, ...secondary, h('span', { class: 'spacer' }), primary)
+}
+
 export function statTile(value: string, label: string): HTMLElement {
   return h('div', { class: 'stat-tile' }, h('span', { class: 'value' }, value), h('span', { class: 'label' }, label))
 }

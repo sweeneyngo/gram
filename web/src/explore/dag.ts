@@ -2,7 +2,9 @@ import { h, s } from '../dom'
 import type { Dag } from '../engine/schema'
 
 const ROW = 30
-const TOP = 14
+const PILL = 22
+const GAP = 44
+const MARGIN = 4
 const RARE = 3
 
 type Spot = { readonly x: number; readonly y: number; readonly w: number }
@@ -11,14 +13,16 @@ function pillWidth(word: string): number {
   return word.length * 8.5 + 16
 }
 
+/** Pill centres, with the same margin on every side of the drawing. */
 function layout(dag: Dag): { spots: Spot[][]; width: number; height: number } {
-  const colWidth = Math.max(...dag.layers.flat().map((n) => pillWidth(n.word))) + 44
+  const widest = Math.max(...dag.layers.flat().map((n) => pillWidth(n.word)))
+  const colWidth = widest + GAP
   const tallest = Math.max(...dag.layers.map((l) => l.length))
   const spots = dag.layers.map((layer, k) =>
-    layer.map((n, i) => ({ x: 8 + k * colWidth + colWidth / 2 - 22, y: TOP + i * ROW + ((tallest - layer.length) * ROW) / 2, w: pillWidth(n.word) })),
+    layer.map((n, i) => ({ x: MARGIN + widest / 2 + k * colWidth, y: MARGIN + PILL / 2 + (i + (tallest - layer.length) / 2) * ROW, w: pillWidth(n.word) })),
   )
   const footer = dag.cut.some((n) => n > 0) ? 22 : 0
-  return { spots, width: dag.layers.length * colWidth, height: TOP + tallest * ROW + footer }
+  return { spots, width: 2 * MARGIN + widest + (dag.layers.length - 1) * colWidth, height: 2 * MARGIN + PILL + (tallest - 1) * ROW + footer }
 }
 
 function edge(a: Spot, b: Spot, bold: boolean): SVGPathElement {
@@ -50,7 +54,7 @@ export function dagView(dag: Dag): HTMLElement {
           'g',
           { class: cls, transform: `translate(${p.x},${p.y})` },
           s('title', {}, `${n.word} · Zipf ${n.zipf.toFixed(2)}`),
-          s('rect', { x: -p.w / 2, y: -11, width: p.w, height: 22, rx: 11 }),
+          s('rect', { x: -p.w / 2, y: -PILL / 2, width: p.w, height: PILL, rx: PILL / 2 }),
           s('text', { 'text-anchor': 'middle', y: 4 }, n.word),
         ),
       )

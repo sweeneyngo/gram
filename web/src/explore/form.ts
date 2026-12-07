@@ -2,7 +2,7 @@ import { h } from '../dom'
 import type { Engine } from '../engine/client'
 import { href } from '../route'
 import { icon } from '../ui/icons'
-import { button, panel } from '../ui/kit'
+import { actions, button, field, panel } from '../ui/kit'
 
 export const RULES = [
   ['sub', 'Change a letter', 'cold → cord'],
@@ -23,6 +23,8 @@ const EXAMPLES = [
   ['stone', 'flame'],
   ['head', 'tail'],
 ] as const
+
+const PAIR = 'pair'
 
 export type Form = { readonly from: string; readonly to: string; readonly rules: readonly string[]; readonly min: number }
 
@@ -64,7 +66,8 @@ export function pairCard(f: Form, engine: Engine): HTMLElement {
     go(f, { from: to.input.value, to: from.input.value })
   }, 'swap')
   swap.classList.add('icon-only')
-  const form = h('form', { class: 'pair' }, from.wrap, swap, to.wrap, h('button', { type: 'submit', class: 'btn primary wide' }, icon('search'), h('span', {}, 'Find ladders')))
+  const form = h('form', { class: 'pair', id: PAIR }, from.wrap, swap, to.wrap)
+  const find = h('button', { type: 'submit', form: PAIR, class: 'btn primary' }, icon('search'), h('span', {}, 'Find ladders'))
   form.addEventListener('submit', (e) => {
     e.preventDefault()
     go(f, { from: from.input.value.trim().toLowerCase(), to: to.input.value.trim().toLowerCase() })
@@ -75,7 +78,7 @@ export function pairCard(f: Form, engine: Engine): HTMLElement {
     })
   }, 'shuffle')
   const chips = EXAMPLES.map(([a, b]) => h('a', { class: a === f.from && b === f.to ? 'chip pick on' : 'chip pick', href: link({ ...f, from: a, to: b }) }, `${a} → ${b}`))
-  return panel('Word pair', { cls: 'pair-card', foot: h('div', { class: 'picks' }, ...chips, surprise) }, form)
+  return panel('Word pair', { cls: 'pair-card', foot: actions([surprise], find) }, form, field('Examples', h('div', { class: 'picks' }, ...chips)))
 }
 
 export function movesCard(f: Form): HTMLElement {
