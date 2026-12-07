@@ -48,9 +48,9 @@ function settings(s: Setup): HTMLElement {
     ['Daily', href('play'), s.mode === 'daily'],
     ['Practice', practiceLink(s, {}), s.mode === 'practice'],
   ])
-  if (s.mode === 'daily') return panel('Puzzle', { cls: 'settings' }, field('Mode', modes), h('p', { class: 'dim' }, 'Daily puzzles are medium difficulty, four letters.'))
+  if (s.mode === 'daily') return panel('Options', { cls: 'settings' }, field('Mode', modes), h('p', { class: 'dim' }, 'Daily puzzles are medium difficulty, four letters.'))
   return panel(
-    'Puzzle',
+    'Options',
     { cls: 'settings', foot: linkButton('New puzzle', practiceLink(s, {}), 'secondary', 'shuffle') },
     field('Mode', modes),
     field('Difficulty', segmented('difficulty', TierName.options.map((t) => [capital(t), practiceLink(s, { tier: t }), t === s.tier] as const))),
@@ -91,5 +91,5 @@ export function playView(engine: Engine, params: URLSearchParams): HTMLElement {
     draw({ engine, stage, title, tag, next, game: start(p) })
   })
   const head = s.mode === 'daily' ? pageHead('Daily puzzle', `${dateOf(today)}. The same puzzle for everyone today.`) : pageHead('Practice', 'As many puzzles as you like, at the difficulty you pick.')
-  return h('div', { class: 'page' }, head, h('div', { class: 'layout play' }, stage, h('aside', { class: 'side' }, group('Settings', 'side-group', settings(s)), group('Help', 'side-group', howTo()))))
+  return h('div', { class: 'page' }, head, h('div', { class: 'layout play' }, group('Puzzle', 'main', stage), h('aside', { class: 'side' }, group('Settings', 'side-group', settings(s)), group('Help', 'side-group', howTo()))))
 }
