@@ -455,6 +455,7 @@ pub fn bench(
             "mean expanded",
             "mean µs/query",
             "vs bfs",
+            "start bound ÷ steps",
         ],
     );
     let mut unreachable = Table::new(
@@ -499,6 +500,23 @@ pub fn bench(
             if algo == Algo::Bfs {
                 bfs_us = us;
             }
+            let tightness: Vec<f64> = reach
+                .iter()
+                .filter_map(|&(a, b)| {
+                    let steps = s.solve(Algo::Bidir, a, b).steps()? as f64;
+                    let (ca, cb) = (lex.codes[a as usize], lex.codes[b as usize]);
+                    let edit = f64::from(rules.edit_lower_bound(ca, cb));
+                    let alt = s
+                        .landmarks
+                        .as_ref()
+                        .map_or(0.0, |l| f64::from(l.bound(a, b)));
+                    match algo {
+                        Algo::Astar => Some(edit / steps),
+                        Algo::Alt => Some(edit.max(alt) / steps),
+                        _ => None,
+                    }
+                })
+                .collect();
             let timed = algo != Algo::Oracle;
             search.row(vec![
                 rules.to_string(),
@@ -510,6 +528,11 @@ pub fn bench(
                     format!("{}×", f(bfs_us / us, 1))
                 } else {
                     "–".into()
+                },
+                match algo {
+                    Algo::Oracle => "1.00".into(),
+                    _ if tightness.is_empty() => "–".into(),
+                    _ => f(mean(&tightness), 2),
                 },
             ]);
         }

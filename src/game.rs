@@ -125,6 +125,8 @@ pub enum Tier {
     Medium,
     Hard,
     Expert,
+    /// Almost no simulated player solves it. `gen` only produces these when asked.
+    Unfair,
 }
 
 impl Tier {
@@ -134,7 +136,8 @@ impl Tier {
             r if r >= 0.85 => Tier::Easy,
             r if r >= 0.6 => Tier::Medium,
             r if r >= 0.3 => Tier::Hard,
-            _ => Tier::Expert,
+            r if r >= 0.1 => Tier::Expert,
+            _ => Tier::Unfair,
         }
     }
 }
@@ -166,8 +169,7 @@ pub fn rate(g: &Graph, lex: &Lexicon, a: u32, b: u32, spec: &GenSpec, seed: u64)
     let solve_rate = mean_solve_rate(&personas);
     let mut s = crate::search::Searcher::new(g, lex);
     let example = s
-        .bidir(a, b)
-        .path
+        .familiar_shortest(a, b)
         .unwrap_or_default()
         .into_iter()
         .map(|v| lex.word(v))
@@ -203,7 +205,10 @@ pub fn generate(g: &Graph, lex: &Lexicon, spec: &GenSpec, seed: u64) -> Option<P
             continue;
         };
         let puzzle = rate(g, lex, a, b, spec, rng.gen())?;
-        if spec.tier.is_none_or(|t| t == puzzle.tier) {
+        if spec
+            .tier
+            .map_or(puzzle.tier != Tier::Unfair, |t| t == puzzle.tier)
+        {
             return Some(puzzle);
         }
     }

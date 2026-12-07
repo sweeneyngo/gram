@@ -259,6 +259,18 @@ impl<'a> Searcher<'a> {
         }
     }
 
+    /// Among the shortest ladders, the one that leans most on common words.
+    pub fn familiar_shortest(&mut self, a: u32, b: u32) -> Option<Vec<u32>> {
+        const STEP: u32 = 100_000;
+        let cost: Vec<u32> = self
+            .lex
+            .zipf
+            .iter()
+            .map(|&z| STEP + (100.0 * (8.0 - z).clamp(0.0, 8.0)) as u32)
+            .collect();
+        self.cheapest(a, b, &cost).map(|(p, _)| p)
+    }
+
     /// Cheapest ladder when entering word `v` costs `cost[v]` (Dijkstra).
     pub fn cheapest(&mut self, a: u32, b: u32, cost: &[u32]) -> Option<(Vec<u32>, u32)> {
         self.reset();
