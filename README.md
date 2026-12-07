@@ -28,8 +28,8 @@ Global flags: `--rules sub|sub,swap|edit|all` (`edit` = substitute + insert/dele
 
 **[ifuxyl.dev/gram](https://ifuxyl.dev/gram/)** runs the same Rust engine, compiled to WebAssembly, in a web worker:
 
-- **play**: a puzzle at a chosen difficulty and length (or the daily one, the same for everyone on a date), with undo, hints and a reveal. Letters already matching the target are marked.
-- **explore**: any two words, with toggles for each move type and a slider that drops words rarer than a Zipf threshold. It shows steps, letters to change, detour and the number of shortest ladders, and draws every shortest ladder at once, with the most familiar one in bold and rare words ringed. Below, the percolation curve for the chosen rules, computed exactly over every pair of common words rather than sampled.
+- **play**: the daily puzzle (the same for everyone on a date) or practice at a chosen difficulty and length. Words are letter tiles; letters already matching the target turn blue, a bar tracks moves against the shortest ladder, and undo, hints and a reveal sit under the board.
+- **explore**: any two words. Side cards pick the allowed moves and how common a word must be, and a "Surprise me" button draws a pair. Results are stat tiles (steps, letters to change, detour, number of shortest ladders), the most familiar shortest ladder as tiles, and a graph of every shortest ladder with rare words ringed. Below, the percolation curve for the chosen rules, computed exactly over every pair of common words rather than sampled.
 - **findings**: the study results above as charts, each with a table view.
 
 The site loads only 3–6 letter words (28,743), so it is about 330 KB of WebAssembly plus a 330 KB word list. To run it locally:
@@ -39,7 +39,10 @@ scripts/fetch-data.sh                   # once, at the repo root
 cd web && pnpm install
 pnpm data && pnpm wasm                  # word list and engine, both generated, not committed
 pnpm dev                                # or: pnpm lint && pnpm test && pnpm build
+pnpm preview & pnpm shots && pnpm flow  # screenshots of every page, then an end-to-end walk
 ```
+
+UI changes follow [`web/UI-CHECKLIST.md`](web/UI-CHECKLIST.md), which applies birep's LLM UI Smells list to this site.
 
 `web/wasm` is the browser-facing crate. It calls the library directly (the CLI's `clap` and study code sit behind the default `cli` feature), and its JSON replies are parsed by schemas in `web/src/engine/schema.ts`. A contract test runs the real engine in Node and checks every kind of reply against those schemas. `.github/workflows/deploy-build.yml` fetches the data, builds the engine and the site, runs lint and tests, and deploys to GitHub Pages on every push to `main`.
 

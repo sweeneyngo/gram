@@ -15,6 +15,16 @@ export type LineChart = {
 const PAD = { left: 44, right: 86, top: 12, bottom: 30 }
 const HEIGHT = 260
 const LABEL_GAP = 13
+const CHAR_WIDTH = 6.5
+
+/** Keeps every k-th integer tick so the widest label never touches its neighbour. */
+function xTicks(c: LineChart, px: (x: number) => number): number[] {
+  const all = c.xs.filter((x) => Number.isInteger(x))
+  const spacing = all.length > 1 ? px(all[1] ?? 0) - px(all[0] ?? 0) : Infinity
+  const widest = Math.max(...all.map((x) => c.xLabel(x).length)) * CHAR_WIDTH + 8
+  const stride = Math.max(1, Math.ceil(widest / spacing))
+  return all.filter((_, i) => i % stride === 0)
+}
 
 function path(xs: readonly number[], ys: readonly number[], px: (x: number) => number, py: (y: number) => number): string {
   return xs.map((x, i) => `${i === 0 ? 'M' : 'L'}${px(x).toFixed(1)},${py(ys[i] ?? 0).toFixed(1)}`).join('')
@@ -22,13 +32,12 @@ function path(xs: readonly number[], ys: readonly number[], px: (x: number) => n
 
 function axes(c: LineChart, width: number, px: (x: number) => number, py: (y: number) => number): SVGGElement {
   const ticks = [0, 0.25, 0.5, 0.75, 1]
-  const xTicks = c.xs.filter((x) => Number.isInteger(x))
   return s(
     'g',
     { class: 'axes' },
     ...ticks.map((t) => gridline(PAD.left, py(t), width - PAD.right, py(t))),
     ...ticks.map((t) => s('text', { x: PAD.left - 6, y: py(t) + 4, 'text-anchor': 'end' }, c.yLabel(t))),
-    ...xTicks.map((x) => s('text', { x: px(x), y: HEIGHT - 10, 'text-anchor': 'middle' }, c.xLabel(x))),
+    ...xTicks(c, px).map((x) => s('text', { x: px(x), y: HEIGHT - 10, 'text-anchor': 'middle' }, c.xLabel(x))),
   )
 }
 

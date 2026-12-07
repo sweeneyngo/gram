@@ -54,6 +54,6 @@ export function gridline(x1: number, y1: number, x2: number, y2: number): SVGLin
   return s('line', { x1, y1, x2, y2, class: 'grid' })
 }
 
-export function widthOf(container: HTMLElement, min = 320): number {
+export function widthOf(container: HTMLElement, min = 280): number {
   return Math.max(min, Math.floor(container.getBoundingClientRect().width))
 }

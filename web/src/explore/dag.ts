@@ -60,11 +60,14 @@ export function dagView(dag: Dag): HTMLElement {
     const last = spots[k]?.[spots[k].length - 1]
     if (count > 0 && last !== undefined) svg.append(s('text', { x: last.x, y: height - 6, 'text-anchor': 'middle', class: 'more' }, `+${count} more`))
   })
-  const key = h(
+  return h('div', { class: 'scroll' }, svg)
+}
+
+export function dagLegend(): HTMLElement {
+  return h(
     'div',
     { class: 'legend' },
-    h('span', {}, h('i', { class: 'key pill example' }), 'most familiar shortest ladder'),
-    h('span', {}, h('i', { class: 'key pill rare' }), `rare word (Zipf < ${RARE})`),
+    h('span', {}, h('i', { class: 'key pill example' }), 'most familiar'),
+    h('span', {}, h('i', { class: 'key pill rare' }), 'rare word'),
   )
-  return h('figure', { class: 'dag' }, key, h('div', { class: 'scroll' }, svg))
 }

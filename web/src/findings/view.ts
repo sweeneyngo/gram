@@ -1,14 +1,16 @@
 import { type Bar, barChart, stackedChart } from '../charts/bars'
 import { tableView, widthOf } from '../charts/frame'
 import { h, pct } from '../dom'
+import { chip, panel, statTile } from '../ui/kit'
 import { CLAIMS, DETOUR, GIANT, MODELS, RULES, SEARCH } from './data'
 
 const ORDINAL = ['var(--o1)', 'var(--o2)', 'var(--o3)', 'var(--o4)']
 const INK = ['var(--on-light)', 'var(--on-dark)', 'var(--on-dark)', 'var(--on-dark)']
-const WIDTH = 640
+const WIDTH = 880
 
-function card(title: string, lede: string, source: string, ...body: readonly HTMLElement[]): HTMLElement {
-  return h('article', { class: 'card' }, h('h2', {}, title), h('p', {}, lede), ...body, h('p', { class: 'source' }, h('code', {}, source)))
+/** The last element is the table view, which goes in the card's footer. */
+function card(title: string, lede: string, ...body: readonly HTMLElement[]): HTMLElement {
+  return panel(title, { cls: 'finding', foot: body.at(-1) }, h('p', { class: 'lede' }, lede), ...body.slice(0, -1))
 }
 
 function detour(width: number): HTMLElement {
@@ -17,7 +19,6 @@ function detour(width: number): HTMLElement {
   return card(
     'Letters to change is a floor; the dictionary decides the rest',
     'How many more steps the shortest ladder takes than there are letters to change, for pairs of common words. Three-letter ladders are usually direct; five-letter ones almost never are.',
-    'gram study anatomy --lens 3-6',
     stackedChart(stacks, parts, width, 'Detour by word length'),
     tableView('Detour by word length', stacks.map((s) => s.label), DETOUR.parts.map((p, i) => ({ label: p, values: DETOUR.rows.map((r) => pct(r.shares[i] ?? 0)) }))),
   )
@@ -28,7 +29,6 @@ function giant(width: number): HTMLElement {
   return card(
     'Short words form one big graph; long words fall apart',
     'Share of words in the largest connected group. Each extra letter roughly halves how many one-letter neighbours a word has, and around 6–7 letters the graph breaks up. That is why the classic game uses 3–5 letters.',
-    'gram stats --lens 3-8',
     barChart(bars, 1, width, 'Largest connected group by word length'),
     tableView('Graph structure by word length', bars.map((b) => b.label), [
       { label: 'largest group', values: bars.map((b) => b.text) },
@@ -42,7 +42,6 @@ function rules(width: number): HTMLElement {
   return card(
     'Adding and removing letters changes the game; swaps barely do',
     'Pairs of common same-length words (3–8 letters) that a ladder can connect under each rule set. Add/remove also makes 63% of pairs of different lengths playable and saves 1.5 steps per ladder.',
-    'gram study rules',
     barChart(bars, 1, width, 'Pairs connected by rule set'),
     tableView('Rule variants', bars.map((b) => b.label), [
       { label: 'same-length connected', values: bars.map((b) => b.text) },
@@ -61,7 +60,6 @@ function search(width: number): HTMLElement {
   return card(
     'Searching from both ends beats “smarter” search',
     'Microseconds per shortest-ladder query. The letters-to-change bound reaches only 72–80% of the real distance, too weak for A* to prune much, so plain search from both ends wins: 7.7× faster than BFS on classic rules, 40× with add/remove.',
-    'gram bench --pairs 600',
     h('h3', {}, 'classic rules'),
     barChart(speedBars('classic'), max, width, 'Query time, classic rules'),
     h('h3', {}, 'with add/remove'),
@@ -75,25 +73,42 @@ function search(width: number): HTMLElement {
 
 function difficulty(width: number): HTMLElement {
   const bars = MODELS.map((m) => ({ label: m.model, value: m.holdout, text: m.holdout.toFixed(3), color: 'var(--s1)' }))
-  const claims = h(
-    'ul',
-    { class: 'claims' },
-    ...CLAIMS.map((c) => h('li', {}, h('span', { class: c.confirmed ? 'badge ok' : 'badge no' }, c.confirmed ? '✓ confirmed' : '✗ not confirmed'), ` ${c.claim} `, h('span', { class: 'dim' }, c.result))),
-  )
   return card(
     'What makes a puzzle hard, for simulated players',
     'R² of linear models predicting the simulated solve rate on 699 held-out puzzles, scored once against rules written down beforehand. These describe model players, not people: nothing here is calibrated on human play.',
-    'gram study difficulty --split holdout',
     barChart(bars, 1, width, 'Held-out R² by model'),
     tableView('Model fit', bars.map((b) => b.label), [
       { label: 'dev R² (5-fold CV)', values: MODELS.map((m) => m.dev.toFixed(3)) },
       { label: 'holdout R²', values: bars.map((b) => b.text) },
     ]),
-    claims,
+  )
+}
+
+function claims(): HTMLElement {
+  const rows = CLAIMS.map((c) => h('tr', {}, h('td', {}, c.claim), h('td', { class: 'dim' }, c.result), h('td', {}, c.confirmed ? chip('Confirmed', 'good', 'check') : chip('Not confirmed', 'bad', 'cross'))))
+  return panel(
+    'Claims written down before scoring',
+    { cls: 'finding' },
+    h('p', { class: 'lede' }, 'Each claim and its pass bar were fixed before the 699 held-out puzzles were read, once.'),
+    h('div', { class: 'scroll' }, h('table', { class: 'claims' }, h('tbody', {}, ...rows))),
+  )
+}
+
+function glance(): HTMLElement {
+  const held = CLAIMS.filter((c) => c.confirmed).length
+  const four = GIANT.find((g) => g.len === 4)?.share ?? 0
+  return h(
+    'div',
+    { class: 'stat-grid' },
+    statTile('172,820', 'words studied'),
+    statTile(pct(four), 'of 4-letter words in one graph'),
+    statTile('7.7×', 'faster searching from both ends'),
+    statTile(`${held} of ${CLAIMS.length}`, 'claims confirmed'),
   )
 }
 
 export function findingsView(host: HTMLElement): HTMLElement {
-  const width = Math.min(WIDTH, widthOf(host) - 32)
-  return h('section', { class: 'findings' }, detour(width), giant(width), rules(width), search(width), difficulty(width))
+  const width = Math.min(WIDTH, widthOf(host) - 48)
+  const intro = h('p', { class: 'intro' }, 'What experiments on the full dictionary say about the game. Methods and raw tables are in the ', h('a', { href: 'https://github.com/sweeneyngo/gram#what-the-game-teaches' }, 'repository'), '.')
+  return h('div', { class: 'findings' }, intro, glance(), detour(width), giant(width), rules(width), search(width), difficulty(width), claims())
 }

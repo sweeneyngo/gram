@@ -1,5 +1,5 @@
 type Attrs = Readonly<Record<string, string | number | boolean>>
-type Child = Node | string
+export type Child = Node | string
 
 const SVG = 'http://www.w3.org/2000/svg'
 
