@@ -2,6 +2,7 @@ import { chromium } from 'playwright'
 import { mkdirSync } from 'node:fs'
 
 const base = process.argv[2] ?? 'http://localhost:4173/'
+const thirdParty = (url) => url !== '' && new URL(url).origin !== new URL(base).origin
 const pages = {
   play: '#/play?mode=practice&tier=medium&len=4&seed=20261207',
   explore: '#/explore?from=cold&to=warm',
@@ -32,7 +33,8 @@ const errors = []
 for (const [view, options] of Object.entries(views)) {
   const page = await browser.newPage({ ...options, deviceScaleFactor: 1 })
   page.on('pageerror', (e) => errors.push(`${view}: ${e}`))
-  page.on('console', (m) => m.type() === 'error' && errors.push(`${view}: ${m.text()}`))
+  // Only this site's errors count; the host may inject third-party scripts (e.g. a CDN beacon).
+  page.on('console', (m) => m.type() === 'error' && !thirdParty(m.location().url) && errors.push(`${view}: ${m.text()}`))
   for (const [name, hash] of Object.entries(pages)) {
     await page.goto(base + hash)
     await page.waitForLoadState('networkidle')

@@ -4,12 +4,14 @@ import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 
 const base = process.argv[2] ?? 'http://localhost:4173/'
+const thirdParty = (url) => url !== '' && new URL(url).origin !== new URL(base).origin
 const browser = await chromium.launch()
 const page = await browser.newPage({ viewport: { width: 1000, height: 800 } })
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => {
-  if (m.type() === 'error') errors.push(m.text())
+  // Only this site's errors count; the host may inject third-party scripts (e.g. a CDN beacon).
+  if (m.type() === 'error' && !thirdParty(m.location().url)) errors.push(m.text())
 })
 
 const rungs = () => page.$$eval('.ladder .row.rung', (rs) => rs.map((r) => r.getAttribute('aria-label')))
