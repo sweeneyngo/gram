@@ -18,3 +18,17 @@ Every holdout read is appended here by `wordladder study difficulty --split hold
 Nothing in the shipped behaviour depends on these results: `gen` measures tiers by simulation. The holdout decides only what the README may claim.
 
 ## Reads
+- difficulty study, seeds 1000000..1000800 rules sub, read at unix time 1796614941
+
+### Round 1 result (699 holdout puzzles)
+
+| Claim | Holdout number | Rule | Verdict |
+|---|---|---|---|
+| 1. Structure beyond length | R² gain 0.122 [0.095, 0.153] | CI low > 0 | **Confirmed** |
+| 2. Frequency beyond structure (limited vocabulary) | R² gain 0.037 [0.025, 0.049] | CI low > 0 | **Confirmed** |
+| 3. Simpson's paradox on optimal ladders | within-steps ρ +0.423, pooled ρ +0.032 | > 0.2 and < 0.15 | **Confirmed** |
+| 4. Frequency only through vocabulary | lexicon player within-steps ρ: bottleneck +0.155, familiar extra −0.105 | both \|ρ\| < 0.1 | **Not confirmed** |
+
+Holdout R²: steps only 0.720, structure 0.841, structure + frequency 0.878 (dev CV: 0.743, 0.845, 0.877).
+
+Claim 4 failed narrowly on holdout after passing on dev (+0.016, +0.020), so the dev result was partly noise. One likely leak: every persona, the lexicon player included, breaks ties between equally promising words in favour of the more common one (`- 0.01 * zipf` in `sim.rs`), so frequency can reach even a player who knows every word. Testing that needs the tie-break removed for the control and a fresh holdout range. This one is spent.
