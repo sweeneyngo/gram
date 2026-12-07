@@ -173,31 +173,22 @@ impl<'a> Searcher<'a> {
         while !frontier[0].is_empty() && !frontier[1].is_empty() {
             let side = usize::from(frontier[1].len() < frontier[0].len());
             let mut next = Vec::new();
-            let mut best: Option<(u32, u32)> = None;
             for &v in &frontier[side] {
                 expanded += 1;
                 let d = self.dist[side][v as usize];
                 for &w in self.g.neighbors(v) {
-                    if let Some(other) = self.known(1 - side, w) {
-                        let total = d + 1 + other;
-                        if best.is_none_or(|(t, _)| total < t) {
-                            best = Some((total, w));
-                            if self.known(side, w).is_none() {
-                                self.set(side, w, d + 1, v);
-                            }
-                        }
-                    }
                     if self.known(side, w).is_none() {
                         self.set(side, w, d + 1, v);
                         next.push(w);
                     }
+                    // The first meeting is optimal: a shallower meeting on the other side would have met one expansion earlier.
+                    if self.known(1 - side, w).is_some() {
+                        return Outcome {
+                            path: Some(self.join(w)),
+                            expanded,
+                        };
+                    }
                 }
-            }
-            if let Some((_, meet)) = best {
-                return Outcome {
-                    path: Some(self.join(meet)),
-                    expanded,
-                };
             }
             frontier[side] = next;
         }

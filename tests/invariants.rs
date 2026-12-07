@@ -71,6 +71,13 @@ fn check_targets(lex: &Lexicon, rules: Rules, stride: usize) {
                 for check_components in [true, false] {
                     s.check_components = check_components;
                     let out = s.solve(algo, a, b);
+                    if algo == Algo::Oracle && d != UNREACHED {
+                        assert_eq!(
+                            out.expanded,
+                            u64::from(d),
+                            "perfect heuristic must expand only the path"
+                        );
+                    }
                     match (d, &out.path) {
                         (UNREACHED, None) => {}
                         (UNREACHED, Some(_)) => panic!("{algo:?} found a path where none exists"),
