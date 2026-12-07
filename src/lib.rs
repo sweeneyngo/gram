@@ -1,5 +1,9 @@
+pub mod analysis;
+pub mod game;
 pub mod graph;
 pub mod lexicon;
+pub mod report;
 pub mod rules;
 pub mod search;
+pub mod sim;
 pub mod word;
