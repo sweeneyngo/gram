@@ -1,6 +1,6 @@
 # Holdout ledger
 
-Every holdout read is appended here by `wordladder study difficulty --split holdout`, which refuses to read a seed range that is already listed. A spent holdout is never reused: confirming a later change needs a fresh `--holdout-base`.
+Every holdout read is appended here by `gram study difficulty --split holdout`, which refuses to read a seed range that is already listed. A spent holdout is never reused: confirming a later change needs a fresh `--holdout-base`.
 
 ## Round 1: what makes a ladder hard (pre-registered 2026-12-06, before the read)
 

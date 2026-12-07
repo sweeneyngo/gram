@@ -1,10 +1,10 @@
+use gram::game::{features, Pair};
+use gram::graph::{Builder, Graph};
+use gram::lexicon::{Filter, Lexicon, Zipf};
+use gram::rules::Rules;
+use gram::search::{distances, Algo, Landmarks, Searcher};
+use gram::word::Code;
 use proptest::prelude::*;
-use wordladder::game::{features, Pair};
-use wordladder::graph::{Builder, Graph};
-use wordladder::lexicon::{Filter, Lexicon, Zipf};
-use wordladder::rules::Rules;
-use wordladder::search::{distances, Algo, Landmarks, Searcher};
-use wordladder::word::Code;
 
 const ALGOS: [Algo; 5] = [Algo::Bfs, Algo::Bidir, Algo::Astar, Algo::Alt, Algo::Oracle];
 
@@ -201,7 +201,7 @@ fn real_three_letter_words() {
     }
 }
 
-fn shortest_ladders(g: &Graph, p: Pair) -> Vec<Vec<wordladder::lexicon::WordId>> {
+fn shortest_ladders(g: &Graph, p: Pair) -> Vec<Vec<gram::lexicon::WordId>> {
     let Some(d) = distances(g, p.start()).get(p.target()) else {
         return Vec::new();
     };

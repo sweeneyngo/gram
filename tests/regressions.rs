@@ -1,11 +1,11 @@
+use gram::analysis::{self, DifficultySetup, Models};
+use gram::game::{self, features, GenSpec, Pair};
+use gram::graph::Graph;
+use gram::ledger::Ledger;
+use gram::lexicon::{Filter, Lexicon, Zipf};
+use gram::rules::Rules;
+use gram::word::Code;
 use std::num::NonZeroU32;
-use wordladder::analysis::{self, DifficultySetup, Models};
-use wordladder::game::{self, features, GenSpec, Pair};
-use wordladder::graph::Graph;
-use wordladder::ledger::Ledger;
-use wordladder::lexicon::{Filter, Lexicon, Zipf};
-use wordladder::rules::Rules;
-use wordladder::word::Code;
 
 fn lex(words: &[&str]) -> Lexicon {
     Lexicon::from_words(words)

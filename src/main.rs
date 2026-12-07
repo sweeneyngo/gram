@@ -1,19 +1,19 @@
 use anyhow::{bail, ensure, Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
+use gram::analysis::{self, DifficultySetup, Item, Models, Target};
+use gram::game::{self, GenSpec, Pair, Tier};
+use gram::graph::Graph;
+use gram::ledger::Ledger;
+use gram::lexicon::{Filter, Lexicon, WordId, Zipf};
+use gram::report::{f, pct, Table};
+use gram::rules::Rules;
+use gram::search::{Algo, Searcher};
+use gram::sim::PERSONAS;
 use std::io::{BufRead, Write};
 use std::num::NonZeroU32;
 use std::ops::{Range, RangeInclusive};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
-use wordladder::analysis::{self, DifficultySetup, Item, Models, Target};
-use wordladder::game::{self, GenSpec, Pair, Tier};
-use wordladder::graph::Graph;
-use wordladder::ledger::Ledger;
-use wordladder::lexicon::{Filter, Lexicon, WordId, Zipf};
-use wordladder::report::{f, pct, Table};
-use wordladder::rules::Rules;
-use wordladder::search::{Algo, Searcher};
-use wordladder::sim::PERSONAS;
 
 const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/data");
 const PLAY_TRIALS: NonZeroU32 = NonZeroU32::new(32).unwrap();

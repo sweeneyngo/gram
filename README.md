@@ -1,25 +1,25 @@
-# wordladder
+# gram
 
-A terminal workbench for the **word ladder** game: turn one word into another by changing one letter at a time, where every step must be a real word (cold → cord → card → ward → warm).
+A terminal workbench for the **word ladder** game: turn one word into another by changing one letter at a time, where every step must be a real word (cold → cord → card → ward → warm). The name comes from *laddergram* and *metagram*, two old names for the puzzle.
 
 It solves ladders, measures how far apart two words *really* are against how many letters need changing, generates puzzles at a difficulty tier, simulates players, benchmarks search algorithms, and runs experiments on what makes the game easy or hard. It is written in Rust, has no UI, and does everything through one CLI.
 
 ## Quick start
 
 ```sh
-scripts/fetch-data.sh                 # ENABLE word list + wordfreq frequencies into data/ (not committed)
+scripts/fetch-data.sh                   # ENABLE word list + wordfreq frequencies into data/ (not committed)
 cargo build --release
-alias wl=./target/release/wordladder
+alias gram=./target/release/gram
 
-wl solve cold warm                    # shortest ladder, letters to change, puzzle features
-wl solve ape man --rules edit         # allow inserting/deleting a letter too
-wl neighbors cat --min-zipf 3         # one-move words, most common first
-wl gen --tier hard --len 5 --count 5  # puzzles at a simulated difficulty tier
-wl rate cold warm                     # how the simulated players do on a puzzle
-wl play --tier medium                 # play in the terminal (`?` hint, `<` undo, `q` quit)
-wl stats --lens 3-8                   # graph structure per word length
-wl bench                              # builders and search algorithms, timed
-wl study frequency|rules|anatomy|difficulty
+gram solve cold warm                    # shortest ladder, letters to change, puzzle features
+gram solve ape man --rules edit         # allow inserting/deleting a letter too
+gram neighbors cat --min-zipf 3         # one-move words, most common first
+gram gen --tier hard --len 5 --count 5  # puzzles at a simulated difficulty tier
+gram rate cold warm                     # how the simulated players do on a puzzle
+gram play --tier medium                 # play in the terminal (`?` hint, `<` undo, `q` quit)
+gram stats --lens 3-8                   # graph structure per word length
+gram bench                              # builders and search algorithms, timed
+gram study frequency|rules|anatomy|difficulty
 ```
 
 Global flags: `--rules sub|sub,swap|edit|all` (`edit` = substitute + insert/delete), `--min-zipf` (drop rarer words), `--lens 3-8`, `--dict`/`--freq` (bring your own lists), `--seed`, `--json`.
@@ -47,7 +47,7 @@ All numbers use classic rules (substitution only) on ENABLE unless stated. "Comm
 | 5 | 8.24 | 5.5% | 11.6% | 14.3% | 68.7% | 95.4% |
 | 6 | 10.98 | 2.1% | 5.7% | 10.6% | 81.6% | 98.6% |
 
-(`wl study anatomy --lens 3-6`: the connected ones among 400 drawn pairs of common words per length, which leaves 397, 392, 329 and 141.) Detour is how many more steps the shortest ladder takes than there are letters to change. For 3-letter words the letter count is usually the answer. For 5 letters and up it almost never is, and the shortest ladder nearly always passes through an obscure word.
+(`gram study anatomy --lens 3-6`: the connected ones among 400 drawn pairs of common words per length, which leaves 397, 392, 329 and 141.) Detour is how many more steps the shortest ladder takes than there are letters to change. For 3-letter words the letter count is usually the answer. For 5 letters and up it almost never is, and the shortest ladder nearly always passes through an obscure word.
 
 ### Short words form one big graph, long words fall apart
 
@@ -60,11 +60,11 @@ All numbers use classic rules (substitution only) on ENABLE unless stated. "Comm
 | 7 | 23,109 | 2.1 | 33.7% | 33.1% | 17.55 | 52 (cabaret → anlagen) |
 | 8 | 28,420 | 1.0 | 47.3% | 3.0% | 10.60 | 31 (girthing → quirking) |
 
-(`wl stats --lens 3-8 --sources 10000`, exact all-pairs BFS within each length.) Mean degree falls by about half with each extra letter. Around 6–7 letters the graph passes a percolation threshold: the giant component dissolves, and the ladders that survive are long and winding. That is why the classic game uses 3–5 letter words.
+(`gram stats --lens 3-8 --sources 10000`, exact all-pairs BFS within each length.) Mean degree falls by about half with each extra letter. Around 6–7 letters the graph passes a percolation threshold: the giant component dissolves, and the ladders that survive are long and winding. That is why the classic game uses 3–5 letter words.
 
 ### Word frequency matters a lot, as percolation
 
-Restricting the dictionary to words at or above Zipf T, for 400 random pairs of common 5-letter words (`wl study frequency`):
+Restricting the dictionary to words at or above Zipf T, for 400 random pairs of common 5-letter words (`gram study frequency`):
 
 | T | Words kept | Pairs still connected | Extra steps vs full dictionary |
 |---|---|---|---|
@@ -78,7 +78,7 @@ For 3-letter words the same restriction barely matters (91% still connected at T
 
 ### Insertion and deletion change the game; swaps don't
 
-The same pairs of common words (Zipf ≥ 4, lengths 3–8) under each rule set (`wl study rules`):
+The same pairs of common words (Zipf ≥ 4, lengths 3–8) under each rule set (`gram study rules`):
 
 | Rules | Same-length pairs connected | Mean steps | Steps saved vs classic | Pairs 1–2 letters apart in length connected |
 |---|---|---|---|---|
@@ -91,7 +91,7 @@ Insert/delete cuts isolated 6-letter words from 21% to 3% and opens up cross-len
 
 ### What makes a puzzle hard
 
-`wl study difficulty` draws puzzles (3–6 letters, common endpoints, 2–10 steps), simulates 48 games per persona, and fits linear models of mean solve rate. They were fitted on 722 dev puzzles and scored once on 699 held-out puzzles, against decision rules written down beforehand ([docs/holdout-ledger.md](docs/holdout-ledger.md)):
+`gram study difficulty` draws puzzles (3–6 letters, common endpoints, 2–10 steps), simulates 48 games per persona, and fits linear models of mean solve rate. They were fitted on 722 dev puzzles and scored once on 699 held-out puzzles, against decision rules written down beforehand ([docs/holdout-ledger.md](docs/holdout-ledger.md)):
 
 | Model | Dev R² (5-fold CV) | Holdout R² |
 |---|---|---|
@@ -109,7 +109,7 @@ These are claims about the simulated players, not about people. The personas are
 
 ## Performance
 
-Measured on 16 cores (load average ≈ 4) with `wl bench --pairs 600`: 340–410 reachable pairs of words with Zipf ≥ 3, lengths 3–8, single-threaded queries.
+Measured on 16 cores (load average ≈ 4) with `gram bench --pairs 600`: 340–410 reachable pairs of words with Zipf ≥ 3, lengths 3–8, single-threaded queries.
 
 | Rules | Algorithm | Words expanded | µs / query | vs BFS |
 |---|---|---|---|---|
